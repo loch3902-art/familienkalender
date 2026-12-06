@@ -1,5 +1,5 @@
 
-const CACHE = 'familienkalender-shell-v3';
+const CACHE = 'familienkalender-shell-v4';
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -49,7 +49,7 @@ self.addEventListener('push', event => {
     icon: './icon-192.png',
     badge: './icon-192.png',
     data: {
-      url: data.url || './'
+      url: new URL('./', self.registration.scope).href
     }
   };
 
@@ -58,12 +58,12 @@ self.addEventListener('push', event => {
   );
 });
 
-// Beim Antippen der Nachricht Kalender öffnen
+// Beim Antippen der Nachricht Familienkalender öffnen
 self.addEventListener('notificationclick', event => {
   event.notification.close();
 
-  const url = new URL(
-    event.notification.data?.url || './',
+  const appUrl = new URL(
+    './',
     self.registration.scope
   ).href;
 
@@ -74,12 +74,12 @@ self.addEventListener('notificationclick', event => {
     }).then(async windowClients => {
       for (const client of windowClients) {
         if (client.url.startsWith(self.registration.scope)) {
-          await client.navigate(url);
+          await client.navigate(appUrl);
           return client.focus();
         }
       }
 
-      return clients.openWindow(url);
+      return clients.openWindow(appUrl);
     })
   );
 });
