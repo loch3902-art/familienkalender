@@ -1,0 +1,9 @@
+# Sicherungen enthalten personenbezogene Daten und Passwort-Hashes – niemals einchecken
+familienkalender-backup_*/
+backup/
+*.dump
+# lokale Supabase-Dateien und Geheimnisse
+supabase/.temp/
+supabase/.branches/
+.env
+.env.*
