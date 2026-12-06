@@ -58,7 +58,7 @@
   <main id="appView" class="hidden">
     <section class="card">
       <div class="row" style="align-items:flex-start"><div style="flex:1"><div class="sub">Gemeinsamer Kalender</div><h2 id="familyTitle" style="margin:3px 0">Familie</h2><div class="small muted" id="userLabel"></div></div><button id="logoutBtn" class="secondary" style="flex:0 0 auto">Abmelden</button></div>
-      <div class="row" style="margin-top:14px"><button id="inviteBtn" class="secondary">Anita einladen</button><button id="newEventBtn">+ Termin</button></div>
+      <div class="row" style="margin-top:14px"><button id="inviteBtn" class="secondary">Familienmitglied einladen</button><button id="newEventBtn">+ Termin</button></div>
       <button id="enablePushBtn" style="width:100%;margin-top:12px">Push-Erinnerungen aktivieren</button>
       <div id="pushMessage" class="small muted" style="margin-top:8px" aria-live="polite">Aktiviere Push-Benachrichtigungen auf diesem Gerät, damit Erinnerungen ankommen können.</div>
       <div id="inviteResult" class="success hidden" style="margin-top:12px"></div>
@@ -137,6 +137,18 @@ async function updatePushButtonState(){
   }
 }
 
+async function removePushForThisDevice(){
+  // Beim Abmelden: dieses Gerät bekommt keine Erinnerungen mehr für das abgemeldete Konto.
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window))return;
+    const registration=await navigator.serviceWorker.ready;
+    const subscription=await registration.pushManager.getSubscription();
+    if(!subscription)return;
+    if(user)await supabase.from('push_subscriptions').delete().eq('endpoint',subscription.endpoint).eq('user_id',user.id);
+    await subscription.unsubscribe();
+  }catch(error){console.warn('Push-Abmeldung fehlgeschlagen',error)}
+}
+
 async function enablePushNotifications(){
   const button=$('enablePushBtn');
   button.disabled=true;
@@ -206,10 +218,10 @@ $('signupBtn').onclick=async()=>{clearMsg('authMessage');const {data,error}=awai
 $('forgotPasswordBtn').onclick=async()=>{clearMsg('authMessage');const email=$('email').value.trim();if(!email){msg('authMessage','Bitte zuerst eure E-Mail-Adresse eingeben.');$('email').focus();return}const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)msg('authMessage','Passwort-Reset konnte nicht angefordert werden: '+error.message);else msg('authMessage','Wir haben eine E-Mail zum Zurücksetzen des Passworts angefordert. Bitte den Link in der E-Mail öffnen.','success')};
 $('saveNewPasswordBtn').onclick=async()=>{clearMsg('resetPasswordMessage');const password=$('newPassword').value,confirm=$('confirmNewPassword').value;if(password.length<8){msg('resetPasswordMessage','Das Passwort muss mindestens 8 Zeichen lang sein.');return}if(password!==confirm){msg('resetPasswordMessage','Die beiden Passwörter stimmen nicht überein.');return}const {error}=await supabase.auth.updateUser({password});if(error){msg('resetPasswordMessage','Passwort konnte nicht geändert werden: '+error.message);return}isPasswordRecovery=false;await supabase.auth.signOut();history.replaceState(null,'',location.pathname);$('newPassword').value='';$('confirmNewPassword').value='';show('authView');msg('authMessage','Dein Passwort wurde erfolgreich geändert. Du kannst dich jetzt mit dem neuen Passwort anmelden.','success')};
 $('resendConfirmationBtn').onclick=async()=>{clearMsg('authMessage');const email=$('email').value.trim();if(!email){msg('authMessage','Bitte zuerst deine E-Mail-Adresse eingeben.');$('email').focus();return}const {error}=await supabase.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+location.pathname}});if(error)msg('authMessage','E-Mail konnte nicht erneut gesendet werden: '+error.message);else msg('authMessage','Eine neue Bestätigungs-E-Mail wurde angefordert. Bitte Posteingang und Spam-Ordner prüfen.','success')};
-$('logoutBtn').onclick=async()=>{if(channel){supabase.removeChannel(channel);channel=null}await supabase.auth.signOut();family=null;events=[];show('authView');$('connection').textContent='Abgemeldet'};
+$('logoutBtn').onclick=async()=>{if(channel){supabase.removeChannel(channel);channel=null}await removePushForThisDevice();await supabase.auth.signOut();family=null;events=[];show('authView');$('connection').textContent='Abgemeldet'};
 $('createFamilyBtn').onclick=async()=>{clearMsg('familyMessage');const name=$('familyName').value.trim();if(!name){msg('familyMessage','Bitte einen Familiennamen eingeben.');return}const {data,error}=await supabase.rpc('create_family',{p_name:name});if(error){msg('familyMessage','Familie konnte nicht erstellt werden: '+error.message);return}await loadFamily()};
 $('joinFamilyBtn').onclick=async()=>{clearMsg('familyMessage');const code=$('inviteCode').value.trim().toUpperCase();if(!code){msg('familyMessage','Bitte Einladungscode eingeben.');return}const {error}=await supabase.rpc('join_family',{p_code:code});if(error){msg('familyMessage','Beitritt fehlgeschlagen: '+error.message);return}await loadFamily()};
-$('inviteBtn').onclick=async()=>{const {data,error}=await supabase.rpc('create_family_invite',{p_family_id:family.id});if(error){msg('inviteResult','Einladung konnte nicht erstellt werden: '+error.message);return}const code=data;$('inviteResult').textContent='Einladungscode für Anita: '+code+' · 7 Tage gültig. Bitte sicher teilen.';$('inviteResult').classList.remove('hidden');try{await navigator.clipboard.writeText(code);$('inviteResult').textContent+=' (Code wurde kopiert.)'}catch{}}
+$('inviteBtn').onclick=async()=>{const {data,error}=await supabase.rpc('create_family_invite',{p_family_id:family.id});if(error){msg('inviteResult','Einladung konnte nicht erstellt werden: '+error.message);return}const code=data;$('inviteResult').textContent='Einladungscode: '+code+' · 7 Tage gültig. Bitte sicher teilen.';$('inviteResult').classList.remove('hidden');try{await navigator.clipboard.writeText(code);$('inviteResult').textContent+=' (Code wurde kopiert.)'}catch{}}
 $('enablePushBtn').onclick=enablePushNotifications;
 $('newEventBtn').onclick=()=>openForm();$('cancelEventBtn').onclick=()=>{$('eventForm').classList.add('hidden');editingId=null};
 function openForm(e=null){editingId=e?.id||null;$('formHeading').textContent=e?'Termin bearbeiten':'Neuen Termin eintragen';$('eventTitle').value=e?.title||'';$('eventDate').value=e?localDate(new Date(e.starts_at)):selectedDate;$('eventTime').value=e?new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'09:00';$('eventCategory').value=e?.category||'Familie';$('eventReminder').value=String(e?(e.reminder_minutes??0):30);$('eventDescription').value=e?.description||'';$('eventForm').classList.remove('hidden');$('eventForm').scrollIntoView({behavior:'smooth',block:'start'})}
