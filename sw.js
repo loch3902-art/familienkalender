@@ -1,5 +1,5 @@
 
-const CACHE = 'familienkalender-shell-v5';
+const CACHE = 'familienkalender-shell-v6';
 
 self.addEventListener('install', event => {
   event.waitUntil(
