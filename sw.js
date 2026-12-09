@@ -1,13 +1,23 @@
 
-const CACHE = 'familienkalender-shell-v6';
+const CACHE = 'familienkalender-shell-v7';
+// Versionierte Bibliotheken (z. B. supabase-js von jsDelivr) ändern sich nie –
+// eigener Cache, damit sie beim Versionswechsel der App nicht gelöscht werden.
+const LIB_CACHE = 'familienkalender-lib-v1';
+const LIB_HOST = 'cdn.jsdelivr.net';
+const SUPABASE_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)
       .then(cache => cache.addAll([
         './',
-        './manifest.webmanifest'
+        './manifest.webmanifest',
+        './icon-192.png'
       ]))
+      // Bibliothek vorab laden; scheitert das, startet die App trotzdem normal
+      .then(() => caches.open(LIB_CACHE))
+      .then(cache => cache.match(SUPABASE_LIB).then(hit => hit || cache.add(SUPABASE_LIB)))
+      .catch(() => {})
       .then(() => self.skipWaiting())
   );
 });
@@ -101,6 +111,38 @@ self.addEventListener('notificationclick', event => {
 
 // Offline-Unterstützung
 self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+
+  // Bibliotheken: zuerst aus dem Speicher, sonst laden und merken
+  if (event.request.method === 'GET' && url.hostname === LIB_HOST) {
+    event.respondWith(
+      caches.open(LIB_CACHE).then(cache =>
+        cache.match(event.request).then(hit => hit || fetch(event.request).then(response => {
+          if (response.ok) cache.put(event.request, response.clone());
+          return response;
+        }))
+      )
+    );
+    return;
+  }
+
+  // Icons und Manifest auch offline verfügbar halten
+  if (event.request.method === 'GET' && url.origin === self.location.origin &&
+      /\.(png|webmanifest)$/.test(url.pathname)) {
+    event.respondWith(
+      fetch(event.request)
+        .then(response => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then(cache => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   if (
     event.request.method === 'GET' &&
     new URL(event.request.url).origin === self.location.origin &&

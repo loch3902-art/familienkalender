@@ -268,6 +268,19 @@
     .bday-dialog .btn-row{margin-top:22px;grid-template-columns:repeat(3,1fr);gap:10px}
     .bday-dialog .btn-row button{padding:0 10px}
 
+    /* Bestätigung & Hinweise */
+    .danger-solid{background:var(--danger);color:#fff}
+    .danger-solid:hover{background:#8f2a23}
+    dialog.confirm-dialog{border:0;border-radius:var(--r-xl);padding:26px;max-width:min(400px,calc(100vw - 32px));width:100%;box-shadow:var(--shadow-lg);color:var(--ink)}
+    dialog.confirm-dialog::backdrop{background:rgba(10,32,26,.42);backdrop-filter:blur(3px)}
+    .confirm-dialog p{margin:0 0 20px;font-size:17px;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
+    .confirm-dialog .btn-row{grid-template-columns:1fr 1fr;margin:0}
+    .toast{position:fixed;z-index:80;left:50%;translate:-50% 0;bottom:calc(20px + env(safe-area-inset-bottom));width:max-content;max-width:min(460px,calc(100vw - 28px));
+      padding:14px 18px;border-radius:16px;background:#1d2b27;color:#fff;font-size:14.5px;line-height:1.4;box-shadow:var(--shadow-lg);cursor:pointer;animation:toastIn .2s ease-out}
+    .toast.error{background:#8f2a23}
+    @keyframes toastIn{from{opacity:0;transform:translateY(12px)}}
+    .status[data-state=offline]::before{background:var(--warn)}
+
     .footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:36px}
 
     /* ---------- Responsiv ---------- */
@@ -342,6 +355,7 @@
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01M3 3l18 18"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
 </svg>
 
@@ -410,6 +424,15 @@
     <div class="divider">oder</div>
     <div class="field"><label for="inviteCode">Einladungscode</label><input id="inviteCode" placeholder="8-stelliger Code" autocapitalize="characters"></div>
     <button id="joinFamilyBtn" class="block secondary">Mit Einladungscode beitreten</button>
+  </section>
+
+  <section id="offlineView" class="card entry hidden">
+    <div class="entry-head">
+      <span class="icon-tile"><svg class="i"><use href="#i-wifi"/></svg></span>
+      <h2>Keine Internetverbindung</h2>
+      <p>Der Familienkalender braucht eine Verbindung, um eure Termine zu laden. Sobald das Gerät wieder online ist, geht es automatisch weiter.</p>
+    </div>
+    <button id="offlineRetryBtn" class="block secondary">Erneut versuchen</button>
   </section>
 
   <main id="appView" class="hidden">
@@ -503,6 +526,7 @@
 
     <section id="eventForm" class="card sheet hidden" role="dialog" aria-modal="true" aria-labelledby="formHeading">
       <h3 id="formHeading">Neuen Termin eintragen</h3>
+      <div id="eventFormMessage" class="hidden" role="alert"></div>
       <div class="field"><label for="eventTitle">Titel</label><input id="eventTitle" placeholder="z. B. Kinderarzt"></div>
       <div class="form-grid"><div class="field"><label for="eventDate">Datum</label><input id="eventDate" type="date"></div><div class="field"><label for="eventTime">Uhrzeit</label><input id="eventTime" type="time" value="09:00"></div></div>
       <div class="form-grid"><div class="field"><label for="eventCategory">Kategorie</label><select id="eventCategory"><option>Familie</option><option>Kinder</option><option>Haushalt</option><option>Arbeit</option><option>Freizeit</option><option>Wichtig</option></select></div><div class="field"><label for="eventReminder">Erinnerung</label><select id="eventReminder"><option value="0">Keine</option><option value="15">15 Minuten vorher</option><option value="30" selected>30 Minuten vorher</option><option value="60">1 Stunde vorher</option><option value="1440">1 Tag vorher</option><option value="10080">1 Woche vorher</option></select></div></div>
@@ -512,6 +536,11 @@
     </section>
   </main>
 
+  <dialog id="confirmDialog" class="confirm-dialog" aria-labelledby="confirmText">
+    <p id="confirmText"></p>
+    <div class="btn-row"><button id="confirmCancel" class="secondary">Abbrechen</button><button id="confirmOk" class="danger-solid">Löschen</button></div>
+  </dialog>
+  <div id="toast" class="toast hidden" role="alert"></div>
   <div id="dayPreview" class="day-preview hidden" role="tooltip" aria-live="polite"></div>
   <dialog id="birthdayDialog" class="bday-dialog" aria-labelledby="bdDialogName">
     <div class="bd-icon" aria-hidden="true">🎂</div>
@@ -540,9 +569,27 @@ let isPasswordRecovery = recoveryParams.get('type') === 'recovery';
 function localDate(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}
 function reminderLabel(m){return m>=10080&&m%10080===0?(m/10080===1?'1 Woche':m/10080+' Wochen'):m>=1440&&m%1440===0?(m/1440===1?'1 Tag':m/1440+' Tage'):m>=60&&m%60===0?(m/60===1?'1 Stunde':m/60+' Stunden'):m+' Min.'}
 function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+// Hinweis unten am Bildschirm (ersetzt die Browser-Meldefenster)
+let toastTimer=null;
+function toast(text,type='error'){const t=$('toast');t.textContent=text;t.className='toast '+type;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),6000)}
+// Rückfrage im App-Design; liefert true bei Bestätigung
+function askConfirm(text,okLabel='OK'){
+  const d=$('confirmDialog');
+  if(typeof d.showModal!=='function')return Promise.resolve(window.confirm(text));
+  $('confirmText').textContent=text;$('confirmOk').textContent=okLabel;
+  return new Promise(resolve=>{
+    const done=v=>{if(d.open)d.close();resolve(v)};
+    $('confirmOk').onclick=()=>done(true);$('confirmCancel').onclick=()=>done(false);
+    d.oncancel=e=>{e.preventDefault();done(false)};
+    d.onclick=e=>{if(e.target===d)done(false)};
+    d.showModal();$('confirmCancel').focus();
+  });
+}
+function isNetworkError(error){return !navigator.onLine||/failed to fetch|networkerror|load failed|network request failed/i.test(error?.message||'')}
+function showOffline(){show('offlineView');$('connection').textContent='Offline'}
 function msg(id,text,type='error'){const el=$(id);el.className=type;el.textContent=text;el.classList.remove('hidden')}
 function clearMsg(id){$(id).classList.add('hidden');$(id).textContent=''}
-function show(view){['authView','resetPasswordView','familyView','appView'].forEach(id=>$(id).classList.toggle('hidden',id!==view))}
+function show(view){['authView','resetPasswordView','familyView','offlineView','appView'].forEach(id=>$(id).classList.toggle('hidden',id!==view))}
 function keepRecoveryView(){if(!isPasswordRecovery)return false;show('resetPasswordView');$('connection').textContent='Passwort zurücksetzen';return true}
 
 function urlBase64ToUint8Array(base64String){
@@ -645,6 +692,7 @@ async function loadFamilyNow(){
  $('connection').textContent='Verbinde…';
  const {data:members,error}=await supabase.from('family_members').select('family_id').eq('user_id',user.id).limit(1);
  if(keepRecoveryView())return;
+ if(error&&isNetworkError(error)){showOffline();return}
  if(error){show('familyView');msg('familyMessage','Datenbankfehler: '+error.message);$('connection').textContent='Fehler';return}
  if(!members?.length){show('familyView');$('connection').textContent='Angemeldet';$('userLabel').textContent=user.email;return}
  const {data:f,error:fe}=await supabase.from('families').select('id,name').eq('id',members[0].family_id).single();
@@ -652,7 +700,7 @@ async function loadFamilyNow(){
  if(fe){show('familyView');msg('familyMessage','Familie konnte nicht geladen werden: '+fe.message);return}
  family=f; $('familyTitle').textContent=f.name; $('userLabel').textContent=user.email; show('appView'); await loadEvents(); await loadBirthdays(); subscribeRealtime(); renderCalendar(); updatePushButtonState(); loadBirthdaySetting(); scrollToHashSection();
 }
-async function loadEvents(){const {data,error}=await supabase.from('calendar_events').select('*').eq('family_id',family.id).order('starts_at');if(error){alert('Termine konnten nicht geladen werden: '+error.message);return}events=data||[];$('connection').textContent='Synchronisiert';renderCalendar();renderEvents()}
+async function loadEvents(){const {data,error}=await supabase.from('calendar_events').select('*').eq('family_id',family.id).order('starts_at');if(error){if(isNetworkError(error)){$('connection').textContent='Offline';return}toast('Termine konnten nicht geladen werden: '+error.message);return}events=data||[];$('connection').textContent='Synchronisiert';renderCalendar();renderEvents()}
 function subscribeRealtime(){if(channel)supabase.removeChannel(channel);channel=supabase.channel('family-events-'+family.id).on('postgres_changes',{event:'*',schema:'public',table:'calendar_events',filter:'family_id=eq.'+family.id},()=>loadEvents());if(birthdaysAvailable)channel.on('postgres_changes',{event:'*',schema:'public',table:'birthdays',filter:'family_id=eq.'+family.id},()=>loadBirthdays());channel.subscribe()}
 $('loginBtn').onclick=async()=>{clearMsg('authMessage');const {error}=await supabase.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)msg('authMessage',error.message);else await refreshSession()};
 $('signupBtn').onclick=async()=>{clearMsg('authMessage');const {data,error}=await supabase.auth.signUp({email:$('email').value.trim(),password:$('password').value,options:{emailRedirectTo:location.origin+location.pathname}});if(error)msg('authMessage',error.message);else msg('authMessage',data.session?'Konto erstellt. Du bist angemeldet.':'Bitte bestätige deine E-Mail über den zugesandten Link. Danach kannst du dich anmelden.','success')};
@@ -665,9 +713,9 @@ $('joinFamilyBtn').onclick=async()=>{clearMsg('familyMessage');const code=$('inv
 $('inviteBtn').onclick=async()=>{const {data,error}=await supabase.rpc('create_family_invite',{p_family_id:family.id});if(error){msg('inviteResult','Einladung konnte nicht erstellt werden: '+error.message);return}const code=data;$('inviteResult').textContent='Einladungscode: '+code+' · 7 Tage gültig. Bitte sicher teilen.';$('inviteResult').classList.remove('hidden');try{await navigator.clipboard.writeText(code);$('inviteResult').textContent+=' (Code wurde kopiert.)'}catch{}}
 $('enablePushBtn').onclick=enablePushNotifications;
 $('newEventBtn').onclick=()=>openForm();$('cancelEventBtn').onclick=()=>{$('eventForm').classList.add('hidden');editingId=null};
-function openForm(e=null){editingId=e?.id||null;$('formHeading').textContent=e?'Termin bearbeiten':'Neuen Termin eintragen';$('eventTitle').value=e?.title||'';$('eventDate').value=e?localDate(new Date(e.starts_at)):selectedDate;$('eventTime').value=e?new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'09:00';$('eventCategory').value=e?.category||'Familie';$('eventReminder').value=String(e?(e.reminder_minutes??0):30);$('eventDescription').value=e?.description||'';$('eventForm').classList.remove('hidden');$('eventForm').scrollIntoView({behavior:'smooth',block:'start'})}
-$('saveEventBtn').onclick=async()=>{const title=$('eventTitle').value.trim(),date=$('eventDate').value,time=$('eventTime').value;if(!title||!date||!time){alert('Bitte Titel, Datum und Uhrzeit ausfüllen.');return}const starts=new Date(date+'T'+time);const payload={family_id:family.id,title,starts_at:starts.toISOString(),category:$('eventCategory').value,reminder_minutes:Number($('eventReminder').value)||null,description:$('eventDescription').value.trim()||null,updated_at:new Date().toISOString()};let result;if(editingId)result=await supabase.from('calendar_events').update(payload).eq('id',editingId);else result=await supabase.from('calendar_events').insert({...payload,created_by:user.id});if(result.error){alert('Speichern fehlgeschlagen: '+result.error.message);return}$('eventForm').classList.add('hidden');editingId=null;selectedDate=date;await loadEvents()};
-async function deleteEvent(id){if(!confirm('Diesen Termin wirklich löschen?'))return;const {error}=await supabase.from('calendar_events').delete().eq('id',id);if(error)alert('Löschen fehlgeschlagen: '+error.message);else await loadEvents()}
+function openForm(e=null){clearMsg('eventFormMessage');editingId=e?.id||null;$('formHeading').textContent=e?'Termin bearbeiten':'Neuen Termin eintragen';$('eventTitle').value=e?.title||'';$('eventDate').value=e?localDate(new Date(e.starts_at)):selectedDate;$('eventTime').value=e?new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'09:00';$('eventCategory').value=e?.category||'Familie';$('eventReminder').value=String(e?(e.reminder_minutes??0):30);$('eventDescription').value=e?.description||'';$('eventForm').classList.remove('hidden');$('eventForm').scrollIntoView({behavior:'smooth',block:'start'})}
+$('saveEventBtn').onclick=async()=>{const title=$('eventTitle').value.trim(),date=$('eventDate').value,time=$('eventTime').value;clearMsg('eventFormMessage');if(!title||!date||!time){msg('eventFormMessage','Bitte Titel, Datum und Uhrzeit ausfüllen.');return}const starts=new Date(date+'T'+time);const payload={family_id:family.id,title,starts_at:starts.toISOString(),category:$('eventCategory').value,reminder_minutes:Number($('eventReminder').value)||null,description:$('eventDescription').value.trim()||null,updated_at:new Date().toISOString()};let result;if(editingId)result=await supabase.from('calendar_events').update(payload).eq('id',editingId);else result=await supabase.from('calendar_events').insert({...payload,created_by:user.id});if(result.error){msg('eventFormMessage','Speichern fehlgeschlagen: '+result.error.message);return}$('eventForm').classList.add('hidden');editingId=null;selectedDate=date;await loadEvents()};
+async function deleteEvent(id){if(!await askConfirm('Diesen Termin wirklich löschen?','Löschen'))return;const {error}=await supabase.from('calendar_events').delete().eq('id',id);if(error)toast('Löschen fehlgeschlagen: '+error.message);else await loadEvents()}
 function renderCalendar(){const todayStr=localDate(new Date());renderedToday=todayStr;const y=shownMonth.getFullYear(),m=shownMonth.getMonth();$('monthLabel').textContent=new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(shownMonth);$('calendarGrid').innerHTML=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="dow">${x}</div>`).join('');const offset=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();for(let i=0;i<offset;i++)$('calendarGrid').insertAdjacentHTML('beforeend','<div></div>');for(let d=1;d<=days;d++){const date=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`,dayList=eventsOn(date),count=dayList.length,bd=birthdaysOn(date),cats=[...new Set(dayList.map(e=>categoryOf(e)))];const cls=['day',date===selectedDate?'selected':'',date===todayStr?'today':''].join(' ');$('calendarGrid').insertAdjacentHTML('beforeend',`<button class="${cls}" data-date="${date}"${date===todayStr?' aria-current="date"':''}><span class="day-num">${d}</span>${bd.length?'<span class="bday-mark" aria-hidden="true">🎂</span>':''}${count?`<span class="dots" aria-hidden="true">${cats.slice(0,4).map(c=>`<i class="dot" style="--c:${categoryColor(c)}"></i>`).join('')}</span>`:''}</button>`);if(count||bd.length)$('calendarGrid').lastElementChild.setAttribute('aria-label',`${d}. – ${[count?(count===1?'1 Termin':count+' Termine'):'',...bd.map(b=>'Geburtstag von '+birthdayName(b))].filter(Boolean).join(', ')}`)}$('calendarGrid').querySelectorAll('[data-date]').forEach(b=>{b.onclick=()=>{const date=b.dataset.date,wasOpen=previewDate===date;selectedDate=date;renderCalendar();if(wasOpen&&!hoverCapable.matches)hidePreview();else showPreview(date)};b.onpointerenter=e=>{if(e.pointerType==='mouse'&&hoverCapable.matches)showPreview(b.dataset.date,true)};b.onpointerleave=e=>{if(e.pointerType==='mouse'&&hoverCapable.matches&&previewByHover)hidePreview()}});renderEvents();renderWeek();renderBirthdayList();refreshPreview()}
 // Farben je Kategorie (Kategorie ist bereits in calendar_events.category gespeichert).
 const CATEGORY_COLORS={Familie:'#2e8b57',Kinder:'#e68a00',Haushalt:'#7a5bd6',Arbeit:'#2f6fd6',Freizeit:'#d6409f',Wichtig:'#d9342b'};
@@ -813,9 +861,9 @@ $('birthdayDialog').addEventListener('close',()=>{dialogBirthdayId=null});
 $('bdDialogEdit').onclick=()=>{const b=birthdays.find(x=>x.id===dialogBirthdayId);closeBirthdayDialog();if(b)openBirthdayForm(b)};
 $('bdDialogDelete').onclick=async()=>{
   const b=birthdays.find(x=>x.id===dialogBirthdayId);if(!b)return;
-  if(!confirm(`Geburtstag von ${birthdayName(b)} wirklich löschen?`))return;
+  if(!await askConfirm(`Geburtstag von ${birthdayName(b)} wirklich löschen?`,'Löschen'))return;
   const {error}=await supabase.from('birthdays').delete().eq('id',b.id);
-  if(error){alert('Löschen fehlgeschlagen: '+error.message);return}
+  if(error){toast('Löschen fehlgeschlagen: '+error.message);return}
   closeBirthdayDialog();await loadBirthdays();
 };
 
@@ -891,7 +939,7 @@ window.addEventListener('hashchange',scrollToHashSection);
 // ---------------------------------------------------------------------
 function syncUiState(){
   const c=$('connection'),t=c.textContent.trim();
-  c.dataset.state=t==='Synchronisiert'?'ok':t==='Fehler'?'error':t==='Verbinde…'?'busy':'idle';
+  c.dataset.state=t==='Synchronisiert'?'ok':t==='Fehler'?'error':t==='Verbinde…'?'busy':t==='Offline'?'offline':'idle';
   const p=$('enablePushBtn');p.dataset.on=String(/sind aktiviert/.test(p.textContent));
 }
 ['connection','enablePushBtn'].forEach(id=>new MutationObserver(syncUiState).observe($(id),{childList:true,characterData:true,subtree:true}));
@@ -903,6 +951,14 @@ document.addEventListener('click',e=>{if(e.target!==document.body&&e.target!==do
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('birthdayDialog').open)return;const s=openSheet();if(s)$(s[1]).click()});
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
 $('addOnDayBtn').onclick=()=>openForm();
+$('toast').onclick=()=>$('toast').classList.add('hidden');
+// Schutz vor Doppelklick: Button bleibt gesperrt, bis die Aktion fertig ist (verhindert doppelte Termine/Familien).
+function guardDoubleClick(id){const handler=$(id).onclick;$(id).onclick=async e=>{const b=$(id);if(b.dataset.busy)return;b.dataset.busy='1';b.disabled=true;try{await handler(e)}finally{delete b.dataset.busy;b.disabled=false}}}
+['saveEventBtn','createFamilyBtn','joinFamilyBtn','inviteBtn','loginBtn','signupBtn'].forEach(guardDoubleClick);
+// Offline/Online: Status anzeigen und nach Rückkehr der Verbindung automatisch neu laden.
+window.addEventListener('offline',()=>{if(family||!$('offlineView').classList.contains('hidden'))$('connection').textContent='Offline'});
+window.addEventListener('online',()=>{if(!$('offlineView').classList.contains('hidden'))refreshSession();else if(family)loadEvents().then(loadBirthdays)});
+$('offlineRetryBtn').onclick=()=>refreshSession();
 
 supabase.auth.onAuthStateChange((event,session)=>{user=session?.user||null;if(event==='PASSWORD_RECOVERY'){isPasswordRecovery=true;keepRecoveryView();return}if(keepRecoveryView())return;if(!user){show('authView');$('connection').textContent='Nicht angemeldet'}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION'){loadFamily()}});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(error=>console.error('Service Worker konnte nicht registriert werden:',error))}
