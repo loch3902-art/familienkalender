@@ -1,5 +1,6 @@
-// swift-handler v4 (VORSCHLAG – noch nicht deployt)
-// Änderungen gegenüber v3 sind mit "NEU v4" markiert. Siehe Sanierungsplan Punkt 8.
+// swift-handler v5: Termin-Erinnerungen (unverändert wie v4) + Geburtstage
+// Änderungen gegenüber v3 sind mit "NEU v4" markiert, die Geburtstags-
+// Erweiterung mit "NEU v5". Der Termin-Teil ist gegenüber v4 unverändert.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
@@ -20,6 +21,14 @@ const JOB_LIMIT = 100;
 const PUSH_TIMEOUT_MS = 10_000; // NEU v4: kein Hängenbleiben bei langsamen Push-Diensten
 const SEND_CONCURRENCY = 5;     // NEU v4: begrenzte Parallelität
 const TIME_ZONE = "Europe/Berlin";
+
+// NEU v5: Geburtstage. Schalter als Secret BIRTHDAY_PUSH=on (Standard: aus).
+const BIRTHDAY_PUSH = (Deno.env.get("BIRTHDAY_PUSH") ?? "off").trim().toLowerCase() === "on";
+// NEU v5: Testzeitpunkt per Header x-test-now – NUR wenn ALLOW_TIME_OVERRIDE=1
+// gesetzt ist (ausschließlich im Testprojekt, nie in Produktion).
+const ALLOW_TIME_OVERRIDE = Deno.env.get("ALLOW_TIME_OVERRIDE") === "1";
+const BIRTHDAY_FIRST_HOUR = 8;  // Versand ab 08:00 Uhr (Europe/Berlin)
+const BIRTHDAY_LAST_HOUR = 21;  // Nachholen bis 21:59 Uhr, danach verfällt die Nachricht
 
 const ALLOWED_REMINDERS = [15, 30, 60, 1440, 10080];
 
@@ -262,6 +271,352 @@ async function setJob(
   return true;
 }
 
+// ---------------------------------------------------------------------
+// NEU v5: Geburtstage
+// ---------------------------------------------------------------------
+
+// Datum und Uhrzeit in Europe/Berlin (sommerzeitsicher)
+function berlinParts(ms: number): { date: string; hour: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(ms)).map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
+}
+
+// Berliner Ortszeit (Datum + Stunde) als UTC-Zeitpunkt
+function berlinToUtc(date: string, hour: number): Date {
+  const [y, m, d] = date.split("-").map(Number);
+  const guess = Date.UTC(y, m - 1, d, hour);
+  const offsetAt = (ms: number) => {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: TIME_ZONE,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]),
+    );
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - ms;
+  };
+  let result = guess - offsetAt(guess);
+  result = guess - offsetAt(result); // zweiter Schritt für Tage mit Zeitumstellung
+  return new Date(result);
+}
+
+function nextDay(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
+function birthdayBody(firstName: string, lastName: string | null): string {
+  const name = [firstName, lastName].filter((x) => x && x.trim()).join(" ").trim();
+  return `Heute hat ${name} Geburtstag! 🎂 Vergiss nicht zu gratulieren.`;
+}
+
+type BirthdayJob = {
+  id: number;
+  birthday_id: string;
+  user_id: string;
+  endpoint: string;
+  attempts: number;
+};
+
+type BirthdayStats = {
+  enabled: boolean;
+  window: boolean;
+  today?: string;
+  queued: number;
+  expired: number;
+  processed: number;
+  sent: number;
+  failed: number;
+  cancelled: number;
+  errors: number;
+  plan?: { job: number; action: string }[];
+};
+
+async function setBirthdayJob(id: number, fields: Record<string, unknown>): Promise<boolean> {
+  const { error } = await supabase
+    .from("birthday_notifications")
+    .update(fields)
+    .eq("id", id);
+  if (error) {
+    console.error(`Status für Geburtstags-Job ${id} konnte nicht gespeichert werden:`, error);
+    return false;
+  }
+  return true;
+}
+
+// Läuft NACH den Termin-Erinnerungen, eigene Fehlerbehandlung:
+// ein Fehler hier beeinflusst den Termin-Versand nie.
+async function processBirthdays(
+  appServer: webpush.ApplicationServer,
+  dryRun: boolean,
+  nowMs: number,
+): Promise<BirthdayStats> {
+  const stats: BirthdayStats = {
+    enabled: BIRTHDAY_PUSH,
+    window: false,
+    queued: 0,
+    expired: 0,
+    processed: 0,
+    sent: 0,
+    failed: 0,
+    cancelled: 0,
+    errors: 0,
+  };
+  if (!BIRTHDAY_PUSH) return stats;
+
+  const { date: today, hour } = berlinParts(nowMs);
+  stats.today = today;
+  const nowIso = new Date(nowMs).toISOString();
+  const inWindow = hour >= BIRTHDAY_FIRST_HOUR && hour <= BIRTHDAY_LAST_HOUR;
+
+  // 1. Offene Nachrichten vergangener Tage (und nach 21:59 auch von heute)
+  //    verfallen: Push gibt es nur am Geburtstag selbst.
+  if (!dryRun) {
+    let query = supabase
+      .from("birthday_notifications")
+      .update({ status: "cancelled", last_error: "Geburtstag vorbei, nicht mehr gesendet.", locked_until: null })
+      .in("status", ["pending", "processing", "failed"]);
+    query = inWindow ? query.lt("occurrence_date", today) : query.lte("occurrence_date", today);
+    // erschöpfte Fehlversuche bleiben als "failed" in der Historie sichtbar
+    query = query.lt("attempts", MAX_ATTEMPTS);
+    const { data, error } = await query.select("id");
+    if (error) {
+      console.error("Abgelaufene Geburtstags-Nachrichten konnten nicht beendet werden:", error);
+      stats.errors++;
+    } else stats.expired = data?.length ?? 0;
+  }
+  if (!inWindow) return stats;
+  stats.window = true;
+
+  // 2. Einreihen (idempotent über birthday_notifications_once_per_device)
+  const scheduledFor = berlinToUtc(today, BIRTHDAY_FIRST_HOUR).toISOString();
+  if (dryRun) {
+    const { data, error } = await supabase.rpc("birthday_push_recipients", { p_date: today });
+    if (error) {
+      console.error("Geburtstags-Empfänger konnten nicht geladen werden:", error);
+      stats.errors++;
+    } else stats.queued = data?.length ?? 0; // inkl. bereits eingereihter
+  } else {
+    const { data, error } = await supabase.rpc("queue_birthday_notifications", {
+      p_date: today,
+      p_scheduled_for: scheduledFor,
+    });
+    if (error) {
+      console.error("Geburtstags-Nachrichten konnten nicht eingereiht werden:", error);
+      stats.errors++;
+    } else stats.queued = Number(data ?? 0);
+  }
+
+  // 3. Sperren freigeben, Fehlversuche wiederholen, erschöpfte Jobs abschließen
+  if (!dryRun) {
+    const steps = [
+      supabase.from("birthday_notifications")
+        .update({ status: "pending", locked_until: null })
+        .eq("occurrence_date", today).eq("status", "processing")
+        .lt("locked_until", nowIso).lt("attempts", MAX_ATTEMPTS),
+      supabase.from("birthday_notifications")
+        .update({ status: "pending", locked_until: null })
+        .eq("occurrence_date", today).eq("status", "failed")
+        .lt("locked_until", nowIso).lt("attempts", MAX_ATTEMPTS),
+      supabase.from("birthday_notifications")
+        .update({ status: "failed", locked_until: null })
+        .eq("occurrence_date", today).in("status", ["pending", "processing"])
+        .gte("attempts", MAX_ATTEMPTS)
+        .or(`locked_until.is.null,locked_until.lt.${nowIso}`),
+    ];
+    for (const step of steps) {
+      const { error } = await step;
+      if (error) {
+        console.error("Geburtstags-Warteschlange konnte nicht aufgeräumt werden:", error);
+        stats.errors++;
+      }
+    }
+  }
+
+  // 4. Fällige Jobs laden und reservieren (nur wenn noch "pending")
+  const { data: jobs, error: jobsError } = await supabase
+    .from("birthday_notifications")
+    .select("id, birthday_id, user_id, endpoint, attempts")
+    .eq("occurrence_date", today)
+    .eq("status", "pending")
+    .lte("scheduled_for", nowIso)
+    .lt("attempts", MAX_ATTEMPTS)
+    .order("id", { ascending: true })
+    .limit(JOB_LIMIT);
+  if (jobsError) {
+    console.error("Geburtstags-Jobs konnten nicht geladen werden:", jobsError);
+    stats.errors++;
+    return stats;
+  }
+
+  const claimed: BirthdayJob[] = [];
+  if (dryRun) claimed.push(...((jobs ?? []) as BirthdayJob[]));
+  for (const job of dryRun ? [] : (jobs ?? []) as BirthdayJob[]) {
+    const { data, error } = await supabase
+      .from("birthday_notifications")
+      .update({
+        status: "processing",
+        attempts: job.attempts + 1,
+        locked_until: new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString(),
+      })
+      .eq("id", job.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+    if (error) {
+      console.error(`Geburtstags-Job ${job.id} konnte nicht reserviert werden:`, error);
+      stats.errors++;
+      continue;
+    }
+    if (data) claimed.push(job);
+  }
+  stats.processed = claimed.length;
+  if (claimed.length === 0) return stats;
+
+  // 5. Frisch prüfen: Geburtstag noch heute, Mitglied, Gerät noch dieser Person,
+  //    Einstellung an. Sonst wird der Job abgebrochen.
+  const { data: recipients, error: recError } = await supabase.rpc(
+    "birthday_push_recipients",
+    { p_date: today },
+  );
+  if (recError) {
+    // nichts senden statt falsch senden; Sperre läuft ab, nächster Lauf versucht es erneut
+    console.error("Geburtstags-Empfänger konnten nicht geprüft werden:", recError);
+    stats.errors++;
+    return stats;
+  }
+  const valid = new Map<string, { first_name: string; last_name: string | null }>();
+  for (const r of recipients ?? []) {
+    valid.set(`${r.birthday_id}|${r.user_id}|${r.endpoint}`, r);
+  }
+
+  const endpoints = [...new Set(claimed.map((j) => j.endpoint))];
+  const subsByKey = new Map<string, unknown>();
+  const { data: subs, error: subsError } = await supabase
+    .from("push_subscriptions")
+    .select("endpoint, user_id, subscription")
+    .in("endpoint", endpoints);
+  if (subsError) {
+    console.error("Abonnements für Geburtstage konnten nicht geladen werden:", subsError);
+    stats.errors++;
+    return stats;
+  }
+  for (const s of subs ?? []) subsByKey.set(`${s.endpoint}|${s.user_id}`, s.subscription);
+
+  if (dryRun) {
+    stats.plan = claimed.map((job) => {
+      const ok = valid.has(`${job.birthday_id}|${job.user_id}|${job.endpoint}`);
+      if (!ok) return { job: job.id, action: "cancel (nicht mehr berechtigt/aktiv)" };
+      if (!subsByKey.has(`${job.endpoint}|${job.user_id}`)) {
+        return { job: job.id, action: "cancel (Abo nicht gefunden)" };
+      }
+      return { job: job.id, action: "send" };
+    });
+    return stats;
+  }
+
+  // 6. Versand
+  const ttl = Math.max(
+    60,
+    Math.min(86400, Math.floor((berlinToUtc(nextDay(today), 0).getTime() - Date.now()) / 1000)),
+  );
+
+  await runPool(claimed, SEND_CONCURRENCY, async (job) => {
+    try {
+      const person = valid.get(`${job.birthday_id}|${job.user_id}|${job.endpoint}`);
+      const subscription = subsByKey.get(`${job.endpoint}|${job.user_id}`);
+      if (!person || !subscription) {
+        const reason = !person
+          ? "Nicht mehr berechtigt: Geburtstag geändert/gelöscht, Benachrichtigung aus oder Gerät abgemeldet."
+          : "Push-Abonnement nicht gefunden.";
+        if (await setBirthdayJob(job.id, { status: "cancelled", last_error: reason, locked_until: null })) {
+          stats.cancelled++;
+        }
+        return;
+      }
+
+      const subscriber = appServer.subscribe(subscription as PushSubscription);
+      const message = {
+        title: "Familienkalender",
+        body: birthdayBody(person.first_name, person.last_name),
+        url: "./#geburtstage",
+        tag: `birthday-${job.birthday_id}-${today}`,
+        birthdayId: job.birthday_id,
+      };
+
+      await withTimeout(
+        subscriber.pushTextMessage(JSON.stringify(message), {
+          urgency: webpush.Urgency.Normal,
+          ttl,
+        }),
+        PUSH_TIMEOUT_MS,
+      );
+
+      const ok = await setBirthdayJob(job.id, {
+        status: "sent",
+        sent_at: new Date().toISOString(),
+        locked_until: null,
+        last_error: null,
+      });
+      if (!ok) throw new Error("Versand erfolgt, Status 'sent' nicht gespeichert");
+      stats.sent++;
+    } catch (error) {
+      const errorMessage = String(error).slice(0, 1000);
+      console.error(`Geburtstags-Push für Job ${job.id} fehlgeschlagen:`, error);
+      const isGone = error instanceof webpush.PushMessageError && error.isGone();
+
+      if (isGone) {
+        const { error: pendingError } = await supabase
+          .from("birthday_notifications")
+          .update({ status: "failed", last_error: "Push-Abonnement ist abgelaufen.", locked_until: null })
+          .eq("endpoint", job.endpoint)
+          .eq("status", "pending");
+        if (pendingError) console.error("Weitere Geburtstags-Jobs des Abos konnten nicht beendet werden:", pendingError);
+        const { error: deleteError } = await supabase
+          .from("push_subscriptions")
+          .delete()
+          .eq("endpoint", job.endpoint);
+        if (deleteError) console.error("Abgelaufenes Abo konnte nicht gelöscht werden:", deleteError);
+      }
+
+      await setBirthdayJob(job.id, {
+        status: "failed",
+        last_error: errorMessage,
+        locked_until: isGone ? null : new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString(),
+      });
+      stats.failed++;
+    }
+  });
+
+  return stats;
+}
+
+async function runBirthdays(
+  appServer: webpush.ApplicationServer,
+  dryRun: boolean,
+  nowMs: number,
+): Promise<BirthdayStats | { error: string }> {
+  try {
+    return await processBirthdays(appServer, dryRun, nowMs);
+  } catch (error) {
+    console.error("Geburtstags-Teil fehlgeschlagen:", error);
+    return { error: String(error).slice(0, 300) };
+  }
+}
+
 type Job = {
   id: number;
   event_id: string;
@@ -283,6 +638,10 @@ Deno.serve(async (req) => {
   // NEU v4: Probelauf ohne jede Schreiboperation und ohne Versand.
   // Aufruf mit Header "x-dry-run: 1" – liefert nur, was getan WÜRDE (IDs, keine Inhalte).
   const dryRun = req.headers.get("x-dry-run") === "1";
+
+  // NEU v5: Testzeitpunkt nur für den Geburtstags-Teil und nur mit ALLOW_TIME_OVERRIDE=1
+  const testNow = ALLOW_TIME_OVERRIDE ? Date.parse(req.headers.get("x-test-now") ?? "") : NaN;
+  const birthdayNowMs = Number.isFinite(testNow) ? testNow : Date.now();
 
   try {
     const vapidKeys = await webpush.importVapidKeys(getVapidKeys());
@@ -485,7 +844,9 @@ Deno.serve(async (req) => {
         }
         return { job: job.id, action: "send" };
       });
-      return Response.json({ ok: true, dryRun: true, dueEvents: dueEvents.length, wouldQueue: queued, dueJobs: claimed.length, plan });
+      // NEU v5: Geburtstage im Probelauf (schreibt nichts, sendet nichts)
+      const birthdays = await runBirthdays(appServer, true, birthdayNowMs);
+      return Response.json({ ok: true, dryRun: true, dueEvents: dueEvents.length, wouldQueue: queued, dueJobs: claimed.length, plan, birthdays });
     }
 
     // 9. Versand mit begrenzter Parallelität und Zeitlimit
@@ -588,6 +949,9 @@ Deno.serve(async (req) => {
       }
     });
 
+    // NEU v5: Geburtstage nach den Termin-Erinnerungen
+    const birthdays = await runBirthdays(appServer, false, birthdayNowMs);
+
     return Response.json({
       ok: true,
       queued,
@@ -596,6 +960,7 @@ Deno.serve(async (req) => {
       sent,
       failed,
       cancelled,
+      birthdays,
     });
   } catch (error) {
     console.error("swift-handler error:", error);

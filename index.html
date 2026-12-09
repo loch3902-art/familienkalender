@@ -25,6 +25,21 @@
     .day-preview .pv-title{font-weight:700;overflow-wrap:anywhere}.day-preview .pv-time{color:#1d6254;font-weight:700;white-space:nowrap}
     @keyframes previewIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
     @media(prefers-reduced-motion:reduce){.day-preview{animation:none}}
+    /* Geburtstage */
+    .day{position:relative}.bday-mark{position:absolute;top:2px;right:3px;font-size:11px;line-height:1}
+    .event.bday-row{background:#fff6ea;border:1px solid #f5dfbf;border-radius:12px;padding:10px;margin:6px 0;cursor:pointer}
+    .event.bday-row .time{font-size:20px;min-width:30px;padding-top:0}
+    .day-preview li.pv-bday::before{display:none}.day-preview .pv-bday .pv-time{color:#b0661a}
+    .week-day{padding:8px 0;border-bottom:1px solid #edf1ee}.week-day:last-child{border-bottom:0}
+    .week-head{background:none;color:#21443b;padding:0;font-size:13px;font-weight:800;border-radius:6px;text-align:left}.week-day.is-today .week-head{color:#1d6254;text-decoration:underline;text-underline-offset:3px}
+    .week-item{display:flex;gap:8px;align-items:baseline;font-size:14px;margin-top:4px;cursor:pointer}.week-item .wi-time{font-size:12px;font-weight:700;color:#1d6254;min-width:44px}.week-item.bday .wi-time{color:#b0661a}
+    .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.chips button{padding:6px 12px;font-size:13px;background:#e5eeea;color:#21443b;border-radius:999px}.chips button.active{background:#1d6254;color:#fff}
+    .bday-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #edf1ee;cursor:pointer}.bday-item:last-child{border-bottom:0}
+    .bday-when{margin-left:auto;text-align:right;font-size:12px;color:#60716c;white-space:nowrap}.bday-when b{display:block;color:#b0661a;font-size:13px}
+    .switch-row{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px;font-weight:650;cursor:pointer}.switch-row input{width:20px;height:20px;accent-color:#1d6254;flex:0 0 auto}
+    dialog.bday-dialog{border:0;border-radius:18px;padding:20px;max-width:min(420px,calc(100vw - 24px));width:100%;box-shadow:0 12px 40px #183b3540;color:#172522}
+    dialog.bday-dialog::backdrop{background:#0f241f66}
+    .bday-dialog h3{margin:0 0 4px;font-size:20px;overflow-wrap:anywhere}.bday-dialog .bd-date{font-size:15px;font-weight:700;color:#b0661a}.bday-dialog .bd-note{white-space:pre-wrap;margin-top:12px;overflow-wrap:anywhere}
     @media(max-width:420px){.wrap{padding:14px 10px 36px}.card{padding:14px}.brand{font-size:20px}.row{gap:7px}.calendar-head h2{font-size:18px}.monthnav button{padding:8px 10px}.event{gap:7px}.event-actions button{padding:7px;font-size:11px}}
     @media(min-width:650px){.wrap{padding-top:28px}.day{min-height:64px}}
   </style>
@@ -68,6 +83,8 @@
       <div class="row" style="margin-top:14px"><button id="inviteBtn" class="secondary">Familienmitglied einladen</button><button id="newEventBtn">+ Termin</button></div>
       <button id="enablePushBtn" style="width:100%;margin-top:12px">Push-Erinnerungen aktivieren</button>
       <div id="pushMessage" class="small muted" style="margin-top:8px" aria-live="polite">Aktiviere Push-Benachrichtigungen auf diesem Gerät, damit Erinnerungen ankommen können.</div>
+      <label class="switch-row" for="bdayPushToggle"><input type="checkbox" id="bdayPushToggle" checked disabled> 🎂 Geburtstags-Benachrichtigungen um 08:00 Uhr</label>
+      <div id="bdayPushMessage" class="small muted" style="margin-top:4px" aria-live="polite">Gilt für alle deine Geräte, auf denen Push aktiviert ist.</div>
       <div id="inviteResult" class="success hidden" style="margin-top:12px"></div>
     </section>
     <section class="card">
@@ -78,6 +95,25 @@
     <section class="card">
       <div class="row" style="justify-content:space-between"><h3 id="selectedLabel" style="margin:0">Termine</h3><span class="pill" id="eventCount">0 Termine</span></div>
       <div id="eventsList" class="muted small" style="margin-top:10px">Noch keine Termine.</div>
+    </section>
+    <section id="weekCard" class="card">
+      <div class="calendar-head"><h3 id="weekLabel" style="margin:0">Diese Woche</h3><div class="monthnav"><button id="prevWeek" class="secondary" aria-label="Vorherige Woche">‹</button><button id="nextWeek" class="secondary" aria-label="Nächste Woche">›</button></div></div>
+      <div id="weekList" style="margin-top:8px"></div>
+    </section>
+    <section id="geburtstage" class="card">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">🎂 Geburtstage</h3><button id="newBirthdayBtn" style="flex:0 0 auto">+ Geburtstag</button></div>
+      <div class="chips" id="bdayFilter" role="group" aria-label="Nach Kategorie filtern"><button class="active" data-cat="">Alle</button><button data-cat="Familie">Familie</button><button data-cat="Freunde">Freunde</button><button data-cat="Bekannte">Bekannte</button></div>
+      <div id="birthdayList" class="muted small">Noch keine Geburtstage eingetragen.</div>
+    </section>
+    <section id="birthdayForm" class="card hidden">
+      <h3 id="birthdayFormHeading" style="margin-top:0">Geburtstag eintragen</h3>
+      <div id="birthdayFormMessage" class="hidden"></div>
+      <div class="row"><div class="field"><label for="bdayFirstName">Vorname</label><input id="bdayFirstName" maxlength="80" autocomplete="off" placeholder="z. B. Anna"></div><div class="field"><label for="bdayLastName">Nachname (optional)</label><input id="bdayLastName" maxlength="80" autocomplete="off" placeholder="z. B. Müller"></div></div>
+      <div class="row"><div class="field"><label for="bdayDay">Tag</label><select id="bdayDay"></select></div><div class="field"><label for="bdayMonth">Monat</label><select id="bdayMonth"></select></div><div class="field"><label for="bdayYear">Jahr (optional)</label><input id="bdayYear" type="number" inputmode="numeric" min="1900" placeholder="—"></div></div>
+      <div class="field"><label for="bdayCategory">Kategorie</label><select id="bdayCategory"><option>Familie</option><option>Freunde</option><option>Bekannte</option></select></div>
+      <div class="field"><label for="bdayNote">Notiz (optional)</label><textarea id="bdayNote" rows="2" maxlength="1000" placeholder="z. B. Geschenkidee"></textarea></div>
+      <div class="row"><button id="saveBirthdayBtn">Geburtstag speichern</button><button id="cancelBirthdayBtn" class="secondary">Abbrechen</button></div>
+      <div class="small muted" style="margin-top:10px">Der Geburtstag erscheint jedes Jahr automatisch im Kalender. Am Geburtstag gibt es um 08:00 Uhr eine Push-Nachricht an alle, die das aktiviert haben.</div>
     </section>
     <section id="eventForm" class="card hidden">
       <h3 id="formHeading" style="margin-top:0">Neuen Termin eintragen</h3>
@@ -90,6 +126,14 @@
     </section>
   </main>
   <div id="dayPreview" class="day-preview hidden" role="tooltip" aria-live="polite"></div>
+  <dialog id="birthdayDialog" class="bday-dialog" aria-labelledby="bdDialogName">
+    <div style="font-size:34px;line-height:1">🎂</div>
+    <h3 id="bdDialogName"></h3>
+    <div class="bd-date" id="bdDialogDate"></div>
+    <div class="small muted" id="bdDialogMeta" style="margin-top:4px"></div>
+    <div class="bd-note small" id="bdDialogNote"></div>
+    <div class="row" style="margin-top:16px"><button id="bdDialogEdit" class="secondary">Bearbeiten</button><button id="bdDialogDelete" class="danger">Löschen</button><button id="bdDialogClose">Schließen</button></div>
+  </dialog>
   <div class="footer">Familienkalender · Prototyp 1 · Daten werden in eurem Supabase-Projekt gespeichert.</div>
 </div>
 <script type="module">
@@ -100,6 +144,7 @@ const VAPID_PUBLIC_KEY = 'BAUjP7h9ujqmdn1g_kvhTokNUC80H6LzJjyn3JFZOa0o6GkuQSD6Ou
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = id => document.getElementById(id);
 let user=null, family=null, events=[], selectedDate=localDate(new Date()), shownMonth=new Date(), editingId=null, channel=null;
+let birthdays=[], birthdaysAvailable=true, editingBirthdayId=null, bdayCategoryFilter='', dialogBirthdayId=null;
 
 // Recovery-Link kann den Typ im Hash oder in der URL-Abfrage übergeben.
 const recoveryParams = new URLSearchParams(location.hash.replace(/^#/, '') || location.search.replace(/^\?/, ''));
@@ -128,7 +173,7 @@ async function updatePushButtonState(){
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
     button.disabled=true;
     button.textContent='Push auf diesem Browser nicht verfügbar';
-    $('pushMessage').textContent='Bitte öffne den Familienkalender in Chrome auf Android und installiere ihn gegebenenfalls als App.';
+    $('pushMessage').textContent='Android: in Chrome öffnen und als App installieren. iPhone (ab iOS 16.4): in Safari über Teilen → „Zum Home-Bildschirm“ installieren und von dort öffnen.';
     return;
   }
   try{
@@ -167,12 +212,12 @@ async function enablePushNotifications(){
   try{
     if(!user||!family)throw new Error('Bitte zuerst anmelden und einen Familienkalender öffnen.');
     if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
-      throw new Error('Dieser Browser unterstützt keine Push-Benachrichtigungen. Bitte Chrome auf Android verwenden.');
+      throw new Error('Dieser Browser unterstützt hier keine Push-Benachrichtigungen. Android: Chrome verwenden. iPhone: Familienkalender über Teilen → „Zum Home-Bildschirm“ installieren und von dort öffnen.');
     }
     if(!window.isSecureContext)throw new Error('Push benötigt eine sichere HTTPS-Verbindung.');
     let permission=Notification.permission;
     if(permission==='default')permission=await Notification.requestPermission();
-    if(permission!=='granted')throw new Error('Benachrichtigungen wurden nicht erlaubt. Bitte die Website-Benachrichtigungen in den Android-Einstellungen freigeben.');
+    if(permission!=='granted')throw new Error('Benachrichtigungen wurden nicht erlaubt. Bitte die Benachrichtigungen für den Familienkalender in den Einstellungen des Geräts bzw. Browsers freigeben.');
 
     const registration=await navigator.serviceWorker.ready;
     let subscription=await registration.pushManager.getSubscription();
@@ -218,16 +263,16 @@ async function loadFamilyNow(){
  const {data:f,error:fe}=await supabase.from('families').select('id,name').eq('id',members[0].family_id).single();
  if(keepRecoveryView())return;
  if(fe){show('familyView');msg('familyMessage','Familie konnte nicht geladen werden: '+fe.message);return}
- family=f; $('familyTitle').textContent=f.name; $('userLabel').textContent=user.email; show('appView'); await loadEvents(); subscribeRealtime(); renderCalendar(); updatePushButtonState();
+ family=f; $('familyTitle').textContent=f.name; $('userLabel').textContent=user.email; show('appView'); await loadEvents(); await loadBirthdays(); subscribeRealtime(); renderCalendar(); updatePushButtonState(); loadBirthdaySetting(); scrollToHashSection();
 }
 async function loadEvents(){const {data,error}=await supabase.from('calendar_events').select('*').eq('family_id',family.id).order('starts_at');if(error){alert('Termine konnten nicht geladen werden: '+error.message);return}events=data||[];$('connection').textContent='Synchronisiert';renderCalendar();renderEvents()}
-function subscribeRealtime(){if(channel)supabase.removeChannel(channel);channel=supabase.channel('family-events-'+family.id).on('postgres_changes',{event:'*',schema:'public',table:'calendar_events',filter:'family_id=eq.'+family.id},()=>loadEvents()).subscribe()}
+function subscribeRealtime(){if(channel)supabase.removeChannel(channel);channel=supabase.channel('family-events-'+family.id).on('postgres_changes',{event:'*',schema:'public',table:'calendar_events',filter:'family_id=eq.'+family.id},()=>loadEvents());if(birthdaysAvailable)channel.on('postgres_changes',{event:'*',schema:'public',table:'birthdays',filter:'family_id=eq.'+family.id},()=>loadBirthdays());channel.subscribe()}
 $('loginBtn').onclick=async()=>{clearMsg('authMessage');const {error}=await supabase.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)msg('authMessage',error.message);else await refreshSession()};
 $('signupBtn').onclick=async()=>{clearMsg('authMessage');const {data,error}=await supabase.auth.signUp({email:$('email').value.trim(),password:$('password').value,options:{emailRedirectTo:location.origin+location.pathname}});if(error)msg('authMessage',error.message);else msg('authMessage',data.session?'Konto erstellt. Du bist angemeldet.':'Bitte bestätige deine E-Mail über den zugesandten Link. Danach kannst du dich anmelden.','success')};
 $('forgotPasswordBtn').onclick=async()=>{clearMsg('authMessage');const email=$('email').value.trim();if(!email){msg('authMessage','Bitte zuerst eure E-Mail-Adresse eingeben.');$('email').focus();return}const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)msg('authMessage','Passwort-Reset konnte nicht angefordert werden: '+error.message);else msg('authMessage','Wir haben eine E-Mail zum Zurücksetzen des Passworts angefordert. Bitte den Link in der E-Mail öffnen.','success')};
 $('saveNewPasswordBtn').onclick=async()=>{clearMsg('resetPasswordMessage');const password=$('newPassword').value,confirm=$('confirmNewPassword').value;if(password.length<8){msg('resetPasswordMessage','Das Passwort muss mindestens 8 Zeichen lang sein.');return}if(password!==confirm){msg('resetPasswordMessage','Die beiden Passwörter stimmen nicht überein.');return}const {error}=await supabase.auth.updateUser({password});if(error){msg('resetPasswordMessage','Passwort konnte nicht geändert werden: '+error.message);return}isPasswordRecovery=false;await supabase.auth.signOut();history.replaceState(null,'',location.pathname);$('newPassword').value='';$('confirmNewPassword').value='';show('authView');msg('authMessage','Dein Passwort wurde erfolgreich geändert. Du kannst dich jetzt mit dem neuen Passwort anmelden.','success')};
 $('resendConfirmationBtn').onclick=async()=>{clearMsg('authMessage');const email=$('email').value.trim();if(!email){msg('authMessage','Bitte zuerst deine E-Mail-Adresse eingeben.');$('email').focus();return}const {error}=await supabase.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+location.pathname}});if(error)msg('authMessage','E-Mail konnte nicht erneut gesendet werden: '+error.message);else msg('authMessage','Eine neue Bestätigungs-E-Mail wurde angefordert. Bitte Posteingang und Spam-Ordner prüfen.','success')};
-$('logoutBtn').onclick=async()=>{if(channel){supabase.removeChannel(channel);channel=null}await removePushForThisDevice();await supabase.auth.signOut();family=null;events=[];show('authView');$('connection').textContent='Abgemeldet'};
+$('logoutBtn').onclick=async()=>{if(channel){supabase.removeChannel(channel);channel=null}await removePushForThisDevice();await supabase.auth.signOut();family=null;events=[];birthdays=[];show('authView');$('connection').textContent='Abgemeldet'};
 $('createFamilyBtn').onclick=async()=>{clearMsg('familyMessage');const name=$('familyName').value.trim();if(!name){msg('familyMessage','Bitte einen Familiennamen eingeben.');return}const {data,error}=await supabase.rpc('create_family',{p_name:name});if(error){msg('familyMessage','Familie konnte nicht erstellt werden: '+error.message);return}await loadFamily()};
 $('joinFamilyBtn').onclick=async()=>{clearMsg('familyMessage');const code=$('inviteCode').value.trim().toUpperCase();if(!code){msg('familyMessage','Bitte Einladungscode eingeben.');return}const {error}=await supabase.rpc('join_family',{p_code:code});if(error){msg('familyMessage','Beitritt fehlgeschlagen: '+error.message);return}await loadFamily()};
 $('inviteBtn').onclick=async()=>{const {data,error}=await supabase.rpc('create_family_invite',{p_family_id:family.id});if(error){msg('inviteResult','Einladung konnte nicht erstellt werden: '+error.message);return}const code=data;$('inviteResult').textContent='Einladungscode: '+code+' · 7 Tage gültig. Bitte sicher teilen.';$('inviteResult').classList.remove('hidden');try{await navigator.clipboard.writeText(code);$('inviteResult').textContent+=' (Code wurde kopiert.)'}catch{}}
@@ -236,12 +281,12 @@ $('newEventBtn').onclick=()=>openForm();$('cancelEventBtn').onclick=()=>{$('even
 function openForm(e=null){editingId=e?.id||null;$('formHeading').textContent=e?'Termin bearbeiten':'Neuen Termin eintragen';$('eventTitle').value=e?.title||'';$('eventDate').value=e?localDate(new Date(e.starts_at)):selectedDate;$('eventTime').value=e?new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'09:00';$('eventCategory').value=e?.category||'Familie';$('eventReminder').value=String(e?(e.reminder_minutes??0):30);$('eventDescription').value=e?.description||'';$('eventForm').classList.remove('hidden');$('eventForm').scrollIntoView({behavior:'smooth',block:'start'})}
 $('saveEventBtn').onclick=async()=>{const title=$('eventTitle').value.trim(),date=$('eventDate').value,time=$('eventTime').value;if(!title||!date||!time){alert('Bitte Titel, Datum und Uhrzeit ausfüllen.');return}const starts=new Date(date+'T'+time);const payload={family_id:family.id,title,starts_at:starts.toISOString(),category:$('eventCategory').value,reminder_minutes:Number($('eventReminder').value)||null,description:$('eventDescription').value.trim()||null,updated_at:new Date().toISOString()};let result;if(editingId)result=await supabase.from('calendar_events').update(payload).eq('id',editingId);else result=await supabase.from('calendar_events').insert({...payload,created_by:user.id});if(result.error){alert('Speichern fehlgeschlagen: '+result.error.message);return}$('eventForm').classList.add('hidden');editingId=null;selectedDate=date;await loadEvents()};
 async function deleteEvent(id){if(!confirm('Diesen Termin wirklich löschen?'))return;const {error}=await supabase.from('calendar_events').delete().eq('id',id);if(error)alert('Löschen fehlgeschlagen: '+error.message);else await loadEvents()}
-function renderCalendar(){const todayStr=localDate(new Date());renderedToday=todayStr;const y=shownMonth.getFullYear(),m=shownMonth.getMonth();$('monthLabel').textContent=new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(shownMonth);$('calendarGrid').innerHTML=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="dow">${x}</div>`).join('');const offset=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();for(let i=0;i<offset;i++)$('calendarGrid').insertAdjacentHTML('beforeend','<div></div>');for(let d=1;d<=days;d++){const date=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`,dayList=eventsOn(date),count=dayList.length,cats=[...new Set(dayList.map(e=>categoryOf(e)))];const cls=['day',date===selectedDate?'selected':'',date===todayStr?'today':''].join(' ');$('calendarGrid').insertAdjacentHTML('beforeend',`<button class="${cls}" data-date="${date}"${date===todayStr?' aria-current="date"':''}><span class="day-num">${d}</span>${count?`<span class="dots" aria-hidden="true">${cats.slice(0,4).map(c=>`<i class="dot" style="--c:${categoryColor(c)}"></i>`).join('')}</span>`:''}</button>`);if(count)$('calendarGrid').lastElementChild.setAttribute('aria-label',`${d}. – ${count===1?'1 Termin':count+' Termine'}`)}$('calendarGrid').querySelectorAll('[data-date]').forEach(b=>{b.onclick=()=>{const date=b.dataset.date,wasOpen=previewDate===date;selectedDate=date;renderCalendar();if(wasOpen&&!hoverCapable.matches)hidePreview();else showPreview(date)};b.onpointerenter=e=>{if(e.pointerType==='mouse'&&hoverCapable.matches)showPreview(b.dataset.date,true)};b.onpointerleave=e=>{if(e.pointerType==='mouse'&&hoverCapable.matches&&previewByHover)hidePreview()}});renderEvents();refreshPreview()}
+function renderCalendar(){const todayStr=localDate(new Date());renderedToday=todayStr;const y=shownMonth.getFullYear(),m=shownMonth.getMonth();$('monthLabel').textContent=new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(shownMonth);$('calendarGrid').innerHTML=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="dow">${x}</div>`).join('');const offset=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();for(let i=0;i<offset;i++)$('calendarGrid').insertAdjacentHTML('beforeend','<div></div>');for(let d=1;d<=days;d++){const date=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`,dayList=eventsOn(date),count=dayList.length,bd=birthdaysOn(date),cats=[...new Set(dayList.map(e=>categoryOf(e)))];const cls=['day',date===selectedDate?'selected':'',date===todayStr?'today':''].join(' ');$('calendarGrid').insertAdjacentHTML('beforeend',`<button class="${cls}" data-date="${date}"${date===todayStr?' aria-current="date"':''}><span class="day-num">${d}</span>${bd.length?'<span class="bday-mark" aria-hidden="true">🎂</span>':''}${count?`<span class="dots" aria-hidden="true">${cats.slice(0,4).map(c=>`<i class="dot" style="--c:${categoryColor(c)}"></i>`).join('')}</span>`:''}</button>`);if(count||bd.length)$('calendarGrid').lastElementChild.setAttribute('aria-label',`${d}. – ${[count?(count===1?'1 Termin':count+' Termine'):'',...bd.map(b=>'Geburtstag von '+birthdayName(b))].filter(Boolean).join(', ')}`)}$('calendarGrid').querySelectorAll('[data-date]').forEach(b=>{b.onclick=()=>{const date=b.dataset.date,wasOpen=previewDate===date;selectedDate=date;renderCalendar();if(wasOpen&&!hoverCapable.matches)hidePreview();else showPreview(date)};b.onpointerenter=e=>{if(e.pointerType==='mouse'&&hoverCapable.matches)showPreview(b.dataset.date,true)};b.onpointerleave=e=>{if(e.pointerType==='mouse'&&hoverCapable.matches&&previewByHover)hidePreview()}});renderEvents();renderWeek();renderBirthdayList();refreshPreview()}
 // Farben je Kategorie (Kategorie ist bereits in calendar_events.category gespeichert).
 const CATEGORY_COLORS={Familie:'#2e8b57',Kinder:'#e68a00',Haushalt:'#7a5bd6',Arbeit:'#2f6fd6',Freizeit:'#d6409f',Wichtig:'#d9342b'};
 function categoryOf(e){return e.category||'Familie'}
 function categoryColor(c){return CATEGORY_COLORS[c]||'#8a9a94'}
-$('categoryLegend').innerHTML=Object.entries(CATEGORY_COLORS).map(([c,col])=>`<span><i class="dot" style="--c:${col}"></i>${c}</span>`).join('');
+$('categoryLegend').innerHTML=Object.entries(CATEGORY_COLORS).map(([c,col])=>`<span><i class="dot" style="--c:${col}"></i>${c}</span>`).join('')+'<span>🎂 Geburtstag</span>';
 // Heutigen Tag automatisch aktuell halten: um Mitternacht und wenn die App wieder geöffnet wird.
 let renderedToday=null;
 function refreshIfDayChanged(){if(family&&renderedToday&&renderedToday!==localDate(new Date()))renderCalendar()}
@@ -255,10 +300,10 @@ let previewDate=null,previewByHover=false;
 function eventsOn(date){return events.filter(e=>localDate(new Date(e.starts_at))===date).sort((a,b)=>a.starts_at.localeCompare(b.starts_at))}
 function timeLabel(iso){return new Date(iso).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr'}
 function showPreview(date,byHover=false){
-  const box=$('dayPreview'),btn=$('calendarGrid').querySelector(`[data-date="${date}"]`),list=eventsOn(date);
-  if(!btn||!list.length){hidePreview();return}
+  const box=$('dayPreview'),btn=$('calendarGrid').querySelector(`[data-date="${date}"]`),list=eventsOn(date),bd=birthdaysOn(date);
+  if(!btn||(!list.length&&!bd.length)){hidePreview();return}
   previewDate=date;previewByHover=byHover;
-  box.innerHTML=`<div class="day-preview-head">${escapeHtml(new Date(date+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}))}</div><ul>${list.map(e=>`<li style="--c:${categoryColor(categoryOf(e))}"><span><span class="pv-title">${escapeHtml(e.title)}</span> – <span class="pv-time">${timeLabel(e.starts_at)}</span></span></li>`).join('')}</ul>`;
+  box.innerHTML=`<div class="day-preview-head">${escapeHtml(new Date(date+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}))}</div><ul>${bd.map(b=>`<li class="pv-bday"><span>🎂 <span class="pv-title">${escapeHtml(birthdayName(b))}</span> – <span class="pv-time">Geburtstag</span></span></li>`).join('')}${list.map(e=>`<li style="--c:${categoryColor(categoryOf(e))}"><span><span class="pv-title">${escapeHtml(e.title)}</span> – <span class="pv-time">${timeLabel(e.starts_at)}</span></span></li>`).join('')}</ul>`;
   box.classList.remove('hidden');
   // Unter dem Tag anzeigen, bei Platzmangel darüber; seitlich im sichtbaren Bereich halten.
   const r=btn.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight,gap=6,vw=document.documentElement.clientWidth,vh=window.innerHeight;
@@ -273,8 +318,187 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')hidePreview()});
 window.addEventListener('scroll',()=>{if(previewDate)hidePreview()},{passive:true});
 window.addEventListener('resize',()=>{if(previewDate)hidePreview()});
 $('dayPreview').onclick=()=>{hidePreview();$('eventsList').scrollIntoView({behavior:'smooth',block:'nearest'})};
-function renderEvents(){const dayEvents=events.filter(e=>localDate(new Date(e.starts_at))===selectedDate).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));$('selectedLabel').textContent=new Date(selectedDate+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});$('eventCount').textContent=dayEvents.length+' Termine';if(!dayEvents.length){$('eventsList').textContent='Noch keine Termine an diesem Tag.';return}$('eventsList').innerHTML=dayEvents.map(e=>`<div class="event"><div class="time">${new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</div><div style="flex:1;min-width:0"><div class="event-title">${escapeHtml(e.title)}</div><div class="event-meta">${escapeHtml(e.category||'Familie')}${e.reminder_minutes?` · Erinnerung ${reminderLabel(e.reminder_minutes)} vorher`:''}</div>${e.description?`<div class="event-meta">${escapeHtml(e.description)}</div>`:''}</div><div class="event-actions"><button class="secondary" data-edit="${e.id}">Ändern</button><button class="danger" data-del="${e.id}">×</button></div></div>`).join('');$('eventsList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openForm(events.find(e=>e.id===b.dataset.edit)));$('eventsList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteEvent(b.dataset.del))}
+function renderEvents(){const dayEvents=events.filter(e=>localDate(new Date(e.starts_at))===selectedDate).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)),dayBirthdays=birthdaysOn(selectedDate);$('selectedLabel').textContent=new Date(selectedDate+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});$('eventCount').textContent=dayEvents.length+' Termine'+(dayBirthdays.length?' · '+dayBirthdays.length+(dayBirthdays.length===1?' Geburtstag':' Geburtstage'):'');if(!dayEvents.length&&!dayBirthdays.length){$('eventsList').textContent='Noch keine Termine an diesem Tag.';return}$('eventsList').innerHTML=dayBirthdays.map(b=>`<div class="event bday-row" data-bday="${b.id}" role="button" tabindex="0"><div class="time" aria-hidden="true">🎂</div><div style="flex:1;min-width:0"><div class="event-title">${escapeHtml(birthdayName(b))} hat Geburtstag</div><div class="event-meta">${escapeHtml(b.category)}</div></div></div>`).join('')+dayEvents.map(e=>`<div class="event"><div class="time">${new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</div><div style="flex:1;min-width:0"><div class="event-title">${escapeHtml(e.title)}</div><div class="event-meta">${escapeHtml(e.category||'Familie')}${e.reminder_minutes?` · Erinnerung ${reminderLabel(e.reminder_minutes)} vorher`:''}</div>${e.description?`<div class="event-meta">${escapeHtml(e.description)}</div>`:''}</div><div class="event-actions"><button class="secondary" data-edit="${e.id}">Ändern</button><button class="danger" data-del="${e.id}">×</button></div></div>`).join('');$('eventsList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openForm(events.find(e=>e.id===b.dataset.edit)));$('eventsList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteEvent(b.dataset.del));bindBirthdayOpeners($('eventsList'))}
 $('prevMonth').onclick=()=>{hidePreview();shownMonth.setMonth(shownMonth.getMonth()-1);renderCalendar()};$('nextMonth').onclick=()=>{hidePreview();shownMonth.setMonth(shownMonth.getMonth()+1);renderCalendar()};$('todayBtn').onclick=()=>{hidePreview();shownMonth=new Date();selectedDate=localDate(new Date());renderCalendar()};
+// ---------------------------------------------------------------------
+// Geburtstage: eine Zeile je Person, die Anzeige pro Jahr wird berechnet.
+// 29.02. erscheint in Nicht-Schaltjahren am 28.02. (wie birthday_occurs_on in der Datenbank).
+// Es wird nirgends ein Alter angezeigt; das Geburtsjahr steht nur im Bearbeitungsformular.
+// ---------------------------------------------------------------------
+const MONTH_NAMES=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+function isLeapYear(y){return (y%4===0&&y%100!==0)||y%400===0}
+function birthdayName(b){return [b.first_name,b.last_name].filter(x=>x&&String(x).trim()).join(' ')}
+function birthdayDateLabel(b){return `${b.birth_day}. ${MONTH_NAMES[b.birth_month-1]}`}
+function birthdayOccursOn(b,date){
+  const y=Number(date.slice(0,4)),m=Number(date.slice(5,7)),d=Number(date.slice(8,10));
+  if(b.birth_month===m&&b.birth_day===d)return true;
+  return b.birth_month===2&&b.birth_day===29&&m===2&&d===28&&!isLeapYear(y);
+}
+function birthdaysOn(date){return birthdays.filter(b=>birthdayOccursOn(b,date)).sort((a,b)=>birthdayName(a).localeCompare(birthdayName(b),'de'))}
+function occurrenceInYear(b,y){const d=(b.birth_month===2&&b.birth_day===29&&!isLeapYear(y))?28:b.birth_day;return `${y}-${String(b.birth_month).padStart(2,'0')}-${String(d).padStart(2,'0')}`}
+function nextOccurrence(b,today){const y=Number(today.slice(0,4)),thisYear=occurrenceInYear(b,y);return thisYear>=today?thisYear:occurrenceInYear(b,y+1)}
+function daysBetween(a,b){return Math.round((Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8,10))-Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8,10)))/86400000)}
+function addDays(date,n){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);return localDate(d)}
+function mondayOf(date){const d=new Date(date+'T12:00:00');return addDays(date,-((d.getDay()+6)%7))}
+
+async function loadBirthdays(){
+  if(!family)return;
+  const {data,error}=await supabase.from('birthdays').select('id,family_id,first_name,last_name,birth_month,birth_day,birth_year,category,note,created_by').eq('family_id',family.id);
+  if(error){
+    // Fehlt die Tabelle noch (Migration nicht eingespielt), läuft der Kalender normal weiter.
+    console.warn('Geburtstage konnten nicht geladen werden',error);
+    birthdaysAvailable=false;birthdays=[];
+    $('geburtstage').classList.add('hidden');
+    return;
+  }
+  birthdaysAvailable=true;$('geburtstage').classList.remove('hidden');
+  birthdays=data||[];
+  renderCalendar();
+  if(dialogBirthdayId&&$('birthdayDialog').open){const b=birthdays.find(x=>x.id===dialogBirthdayId);if(b)fillBirthdayDialog(b);else closeBirthdayDialog()}
+}
+
+function bindBirthdayOpeners(root){
+  root.querySelectorAll('[data-bday]').forEach(el=>{
+    el.onclick=e=>{e.stopPropagation();openBirthdayDialog(el.dataset.bday)};
+    el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openBirthdayDialog(el.dataset.bday)}};
+  });
+}
+
+// Wochenübersicht: folgt dem ausgewählten Tag
+function renderWeek(){
+  if(!family)return;
+  const start=mondayOf(selectedDate),end=addDays(start,6),today=localDate(new Date());
+  const fmt=(d,o)=>new Date(d+'T12:00:00').toLocaleDateString('de-DE',o);
+  $('weekLabel').textContent=`Woche ${fmt(start,{day:'numeric',month:'short'})} – ${fmt(end,{day:'numeric',month:'short'})}`;
+  let html='';
+  for(let i=0;i<7;i++){
+    const date=addDays(start,i),bd=birthdaysOn(date),ev=eventsOn(date);
+    const items=bd.map(b=>`<div class="week-item bday" data-bday="${b.id}" role="button" tabindex="0"><span class="wi-time">🎂</span><span>${escapeHtml(birthdayName(b))}</span></div>`).join('')
+      +ev.map(e=>`<div class="week-item" data-week-event="${date}" role="button" tabindex="0"><span class="wi-time">${new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span><span><i class="dot" style="--c:${categoryColor(categoryOf(e))};display:inline-block;margin-right:5px"></i>${escapeHtml(e.title)}</span></div>`).join('');
+    html+=`<div class="week-day${date===today?' is-today':''}"><button class="week-head" data-week-day="${date}">${escapeHtml(fmt(date,{weekday:'short',day:'numeric',month:'short'}))}</button>${items||'<div class="small muted" style="margin-top:3px">–</div>'}</div>`;
+  }
+  $('weekList').innerHTML=html;
+  const selectDay=date=>{selectedDate=date;const d=new Date(date+'T12:00:00');shownMonth=new Date(d.getFullYear(),d.getMonth(),1);hidePreview();renderCalendar()};
+  $('weekList').querySelectorAll('[data-week-day]').forEach(b=>b.onclick=()=>selectDay(b.dataset.weekDay));
+  $('weekList').querySelectorAll('[data-week-event]').forEach(el=>{const go=()=>{selectDay(el.dataset.weekEvent);$('eventsList').scrollIntoView({behavior:'smooth',block:'nearest'})};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
+  bindBirthdayOpeners($('weekList'));
+}
+function shiftWeek(n){selectedDate=addDays(selectedDate,7*n);const d=new Date(selectedDate+'T12:00:00');shownMonth=new Date(d.getFullYear(),d.getMonth(),1);hidePreview();renderCalendar()}
+$('prevWeek').onclick=()=>shiftWeek(-1);
+$('nextWeek').onclick=()=>shiftWeek(1);
+
+// Bereich "Geburtstage": chronologisch nach dem nächsten Termin
+function renderBirthdayList(){
+  if(!family)return;
+  const today=localDate(new Date());
+  const list=birthdays.filter(b=>!bdayCategoryFilter||b.category===bdayCategoryFilter)
+    .map(b=>({b,next:nextOccurrence(b,today)}))
+    .sort((x,y)=>x.next.localeCompare(y.next)||birthdayName(x.b).localeCompare(birthdayName(y.b),'de'));
+  if(!list.length){$('birthdayList').className='muted small';$('birthdayList').textContent=birthdays.length?'Keine Geburtstage in dieser Kategorie.':'Noch keine Geburtstage eingetragen.';return}
+  $('birthdayList').className='';
+  $('birthdayList').innerHTML=list.map(({b,next})=>{
+    const days=daysBetween(today,next);
+    const rel=days===0?'Heute 🎉':days===1?'Morgen':`in ${days} Tagen`;
+    const when=new Date(next+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
+    return `<div class="bday-item" data-bday="${b.id}" role="button" tabindex="0"><span style="font-size:22px" aria-hidden="true">🎂</span><div style="min-width:0"><div class="event-title" style="overflow-wrap:anywhere">${escapeHtml(birthdayName(b))}</div><div class="event-meta">${escapeHtml(birthdayDateLabel(b))} · ${escapeHtml(b.category)}</div></div><div class="bday-when"><b>${rel}</b>${escapeHtml(when)}</div></div>`;
+  }).join('');
+  bindBirthdayOpeners($('birthdayList'));
+}
+$('bdayFilter').querySelectorAll('[data-cat]').forEach(btn=>btn.onclick=()=>{bdayCategoryFilter=btn.dataset.cat;$('bdayFilter').querySelectorAll('[data-cat]').forEach(x=>x.classList.toggle('active',x===btn));renderBirthdayList()});
+
+// Detailansicht
+function fillBirthdayDialog(b){
+  $('bdDialogName').textContent=birthdayName(b);
+  $('bdDialogDate').textContent=birthdayDateLabel(b)+(b.birth_month===2&&b.birth_day===29?' (in Nicht-Schaltjahren am 28. Februar)':'');
+  $('bdDialogMeta').textContent='Kategorie: '+b.category;
+  $('bdDialogNote').textContent=b.note||'';
+}
+function openBirthdayDialog(id){
+  const b=birthdays.find(x=>x.id===id);if(!b)return;
+  hidePreview();dialogBirthdayId=id;fillBirthdayDialog(b);
+  const dlg=$('birthdayDialog');
+  if(typeof dlg.showModal==='function'){if(!dlg.open)dlg.showModal()}else{dlg.setAttribute('open','')}
+}
+function closeBirthdayDialog(){const dlg=$('birthdayDialog');dialogBirthdayId=null;if(typeof dlg.close==='function'&&dlg.open)dlg.close();else dlg.removeAttribute('open')}
+$('bdDialogClose').onclick=closeBirthdayDialog;
+$('birthdayDialog').addEventListener('click',e=>{if(e.target===$('birthdayDialog'))closeBirthdayDialog()});
+$('birthdayDialog').addEventListener('close',()=>{dialogBirthdayId=null});
+$('bdDialogEdit').onclick=()=>{const b=birthdays.find(x=>x.id===dialogBirthdayId);closeBirthdayDialog();if(b)openBirthdayForm(b)};
+$('bdDialogDelete').onclick=async()=>{
+  const b=birthdays.find(x=>x.id===dialogBirthdayId);if(!b)return;
+  if(!confirm(`Geburtstag von ${birthdayName(b)} wirklich löschen?`))return;
+  const {error}=await supabase.from('birthdays').delete().eq('id',b.id);
+  if(error){alert('Löschen fehlgeschlagen: '+error.message);return}
+  closeBirthdayDialog();await loadBirthdays();
+};
+
+// Formular
+$('bdayDay').innerHTML=Array.from({length:31},(_,i)=>`<option value="${i+1}">${i+1}.</option>`).join('');
+$('bdayMonth').innerHTML=MONTH_NAMES.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
+$('bdayYear').max=String(new Date().getFullYear());
+function openBirthdayForm(b=null){
+  editingBirthdayId=b?.id||null;
+  $('birthdayFormHeading').textContent=b?'Geburtstag bearbeiten':'Geburtstag eintragen';
+  clearMsg('birthdayFormMessage');
+  const sel=new Date(selectedDate+'T12:00:00');
+  $('bdayFirstName').value=b?.first_name||'';
+  $('bdayLastName').value=b?.last_name||'';
+  $('bdayDay').value=String(b?.birth_day||sel.getDate());
+  $('bdayMonth').value=String(b?.birth_month||sel.getMonth()+1);
+  $('bdayYear').value=b?.birth_year?String(b.birth_year):'';
+  $('bdayCategory').value=b?.category||'Familie';
+  $('bdayNote').value=b?.note||'';
+  $('birthdayForm').classList.remove('hidden');
+  $('birthdayForm').scrollIntoView({behavior:'smooth',block:'start'});
+  $('bdayFirstName').focus({preventScroll:true});
+}
+$('newBirthdayBtn').onclick=()=>openBirthdayForm();
+$('cancelBirthdayBtn').onclick=()=>{$('birthdayForm').classList.add('hidden');editingBirthdayId=null};
+$('saveBirthdayBtn').onclick=async()=>{
+  clearMsg('birthdayFormMessage');
+  const first=$('bdayFirstName').value.trim(),last=$('bdayLastName').value.trim(),day=Number($('bdayDay').value),month=Number($('bdayMonth').value),yearText=$('bdayYear').value.trim(),note=$('bdayNote').value.trim();
+  const year=yearText?Number(yearText):null,thisYear=new Date().getFullYear();
+  if(!first){msg('birthdayFormMessage','Bitte einen Vornamen eingeben.');return}
+  if(year!==null&&(!Number.isInteger(year)||year<1900||year>thisYear)){msg('birthdayFormMessage',`Das Geburtsjahr muss zwischen 1900 und ${thisYear} liegen oder leer bleiben.`);return}
+  const maxDay=month===2?29:[4,6,9,11].includes(month)?30:31;
+  if(day>maxDay){msg('birthdayFormMessage',`Den ${day}. ${MONTH_NAMES[month-1]} gibt es nicht.`);return}
+  if(month===2&&day===29&&year!==null&&!isLeapYear(year)){msg('birthdayFormMessage',`${year} war kein Schaltjahr. Bitte Jahr prüfen oder leer lassen.`);return}
+  const fields={first_name:first,last_name:last||null,birth_month:month,birth_day:day,birth_year:year,category:$('bdayCategory').value,note:note||null};
+  const btn=$('saveBirthdayBtn');btn.disabled=true;
+  try{
+    const result=editingBirthdayId
+      ?await supabase.from('birthdays').update(fields).eq('id',editingBirthdayId)
+      :await supabase.from('birthdays').insert({...fields,family_id:family.id,created_by:user.id});
+    if(result.error){msg('birthdayFormMessage','Speichern fehlgeschlagen: '+result.error.message);return}
+    $('birthdayForm').classList.add('hidden');editingBirthdayId=null;
+    await loadBirthdays();
+    $('geburtstage').scrollIntoView({behavior:'smooth',block:'start'});
+  }finally{btn.disabled=false}
+};
+
+// Persönliche Einstellung (gilt für alle Geräte der Person, Standard: an)
+async function loadBirthdaySetting(){
+  const box=$('bdayPushToggle');
+  if(!family||!user||!birthdaysAvailable){box.disabled=true;return}
+  const {data,error}=await supabase.from('birthday_notification_settings').select('enabled').eq('family_id',family.id).eq('user_id',user.id).maybeSingle();
+  if(error){box.disabled=true;$('bdayPushMessage').textContent='Einstellung konnte nicht geladen werden.';return}
+  box.checked=data?data.enabled:true;box.disabled=false;
+  $('bdayPushMessage').className='small muted';
+  $('bdayPushMessage').textContent='Gilt für alle deine Geräte, auf denen Push aktiviert ist.';
+}
+$('bdayPushToggle').onchange=async()=>{
+  const box=$('bdayPushToggle'),enabled=box.checked;box.disabled=true;
+  const {error}=await supabase.from('birthday_notification_settings').upsert({family_id:family.id,user_id:user.id,enabled},{onConflict:'family_id,user_id'});
+  box.disabled=false;
+  if(error){box.checked=!enabled;$('bdayPushMessage').className='error';$('bdayPushMessage').textContent='Einstellung konnte nicht gespeichert werden: '+error.message;return}
+  $('bdayPushMessage').className='small muted';
+  $('bdayPushMessage').textContent=enabled?'Aktiviert: Am Geburtstag kommt um 08:00 Uhr eine Nachricht auf alle deine Geräte mit Push.':'Deaktiviert: Du bekommst keine Geburtstags-Nachrichten.';
+};
+
+// Push-Nachricht "Geburtstag" öffnet ./#geburtstage
+function scrollToHashSection(){if(location.hash==='#geburtstage'&&family)setTimeout(()=>$('geburtstage').scrollIntoView({behavior:'smooth',block:'start'}),50)}
+window.addEventListener('hashchange',scrollToHashSection);
+
 supabase.auth.onAuthStateChange((event,session)=>{user=session?.user||null;if(event==='PASSWORD_RECOVERY'){isPasswordRecovery=true;keepRecoveryView();return}if(keepRecoveryView())return;if(!user){show('authView');$('connection').textContent='Nicht angemeldet'}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION'){loadFamily()}});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(error=>console.error('Service Worker konnte nicht registriert werden:',error))}
 refreshSession();
