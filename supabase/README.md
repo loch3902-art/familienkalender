@@ -12,4 +12,4 @@ Supabase-Projekt: `jdqbbyzrlxwfbncckqup`
 Regeln: Jede Produktionsänderung nur nach ausdrücklicher Freigabe; vorher und nachher `tests/00_vorher_nachher_snapshot.sql`.
 Sicherungen (`docs/sanierung/1_backup_erstellen.sh`) gehören **nicht** in dieses öffentliche Repository.
 
-Geburtstagsfunktion: siehe `docs/geburtstage.md`.
+Geburtstagsfunktion: siehe `docs/geburtstage.md`. Feiertage, Ferien, KW (ohne Datenbank): `docs/kalender-regeln.md`.
