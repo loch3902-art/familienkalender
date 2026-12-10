@@ -23,6 +23,7 @@
       --ink:#14231e;--ink-2:#34473f;--muted:#64756e;--line:#e1e9e4;
       --brand:#17654f;--brand-600:#125643;--brand-700:#0e4536;--brand-50:#eaf4ef;--brand-100:#d6eadf;
       --bday:#b0621a;--bday-50:#fff6ea;--bday-100:#f4dfbf;
+      --holiday:#c0392b;--holiday-50:#fdeeec;--vac:#e3eefb;--vac-ink:#2a5d9f;--weekend:#7d8d87;
       --danger:#a8322a;--danger-50:#fdeeec;--ok:#1f9d68;--warn:#d99a1e;
       --r-xl:24px;--r-lg:20px;--r-md:14px;--r-sm:10px;
       --shadow:0 1px 2px rgba(14,69,54,.04),0 10px 30px rgba(14,69,54,.07);
@@ -158,6 +159,39 @@
     .dots .dot{width:6px;height:6px}
     .selected .dot{box-shadow:0 0 0 1.5px #fff}
     .bday-mark{position:absolute;top:3px;right:4px;font-size:11px;line-height:1}
+    /* Kalenderwochen, Wochenende, Feiertage, Schulferien */
+    .grid.with-kw{grid-template-columns:24px repeat(7,minmax(0,1fr))}
+    .kw{display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#9aa9a3;font-variant-numeric:tabular-nums}
+    .dow.kw-h{font-size:10px;letter-spacing:0;color:#9aa9a3}
+    .day.weekend .day-num{color:var(--weekend)}
+    .day.vacation{background:var(--vac)}
+    .day.vacation:hover{background:#d5e5f8}
+    .day.holiday .day-num{color:var(--holiday);font-weight:800}
+    .day.schoolfree .day-num{color:var(--holiday);text-decoration:underline dotted;text-underline-offset:3px}
+    .day.selected .day-num{color:#fff}
+    .day.today .day-num{color:var(--brand)}
+    .day.today.selected .day-num{color:#fff}
+    .lg-hol{font-style:normal;font-weight:800;color:var(--holiday)}
+    .lg-free{font-style:normal;font-weight:800;color:var(--holiday);text-decoration:underline dotted;text-underline-offset:3px}
+    .lg-vac{display:inline-block;width:14px;height:12px;border-radius:4px;background:var(--vac);box-shadow:inset 0 0 0 1px #c9dbf2}
+    .cal-options{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:12px;font-size:12.5px;color:var(--muted)}
+    .cal-options label{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+    .cal-options input{width:18px;height:18px;margin:0;accent-color:var(--brand)}
+    #ferienHint:empty{display:none}
+    .day-info{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+    .day-info:empty{display:none}
+    .info-tag{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:700}
+    .info-tag.hol{background:var(--holiday-50);color:var(--holiday)}
+    .info-tag.free{background:#fff;color:var(--holiday);box-shadow:inset 0 0 0 1px #f1c9c4}
+    .info-tag.vac{background:var(--vac);color:var(--vac-ink)}
+    .day-preview li.pv-hol::before{background:var(--holiday);border-radius:2px}
+    .day-preview li.pv-vac::before{background:#9fc0ea;border-radius:2px}
+    .day-preview .pv-hol .pv-title{color:var(--holiday)}
+    .day-preview .pv-vac .pv-title{color:var(--vac-ink)}
+    .week-vac{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:var(--vac);color:var(--vac-ink);font-size:13px;font-weight:700}
+    .week-tag{display:inline-block;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:6px}
+    .week-tag.hol{background:var(--holiday-50);color:var(--holiday)}
+    .week-tag.free{color:var(--holiday);box-shadow:inset 0 0 0 1px #f1c9c4}
     .legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
     .legend span{display:inline-flex;align-items:center;gap:6px}
 
@@ -261,6 +295,12 @@
     dialog.bday-dialog{border:0;border-radius:var(--r-xl);padding:28px;max-width:min(440px,calc(100vw - 32px));width:100%;box-shadow:var(--shadow-lg);color:var(--ink)}
     dialog.bday-dialog::backdrop{background:rgba(10,32,26,.42);backdrop-filter:blur(3px)}
     .bd-icon{width:64px;height:64px;border-radius:20px;background:var(--bday-50);display:grid;place-items:center;font-size:34px;line-height:1;margin-bottom:16px}
+    .bd-icon.has-photo{background:none;overflow:hidden}
+    .bd-icon img{width:100%;height:100%;object-fit:cover;display:block}
+    .photo-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .photo-prev{width:52px;height:52px;border-radius:14px;background:var(--bday-50);display:grid;place-items:center;font-size:24px;overflow:hidden;flex:0 0 auto}
+    .photo-prev img{width:100%;height:100%;object-fit:cover;display:block}
+    .photo-row input[type=file]{flex:1 1 180px;min-width:0;font-size:14px}
     .bday-dialog h3{margin:0 0 6px;font-size:22px;overflow-wrap:anywhere}
     .bday-dialog .bd-date{font-size:15px;font-weight:700;color:var(--bday)}
     .bday-dialog .bd-note{white-space:pre-wrap;margin-top:14px;padding:12px 14px;background:var(--surface-2);border-radius:12px;overflow-wrap:anywhere}
@@ -305,6 +345,9 @@
       .sheet .btn-row,.entry .btn-row{grid-template-columns:1fr}
       .grid{gap:4px}
       .day{min-height:50px;border-radius:10px;font-size:14.5px}
+      .grid.with-kw{grid-template-columns:18px repeat(7,minmax(0,1fr))}
+      .kw{font-size:9.5px}
+      .day-num{min-width:28px;height:28px}
       .event{gap:10px;padding:12px 12px 12px 14px}
       .event-actions button{padding:0 10px}
       .status{padding:8px 12px;font-size:12px}
@@ -328,6 +371,8 @@
       .grid{gap:8px}
       .day{min-height:78px;justify-content:flex-start;padding-top:10px}
       .dots{margin-top:auto}
+      .grid.with-kw{grid-template-columns:32px repeat(7,minmax(0,1fr))}
+      .kw{font-size:12px}
       .bday-mark{font-size:13px;top:6px;right:7px}
     }
     @media(min-width:860px){
@@ -466,6 +511,10 @@
           </div>
           <div class="grid" id="calendarGrid"></div>
           <div class="legend" id="categoryLegend" aria-label="Farben der Kategorien"></div>
+          <div class="cal-options">
+            <label for="schoolFreeToggle"><input type="checkbox" id="schoolFreeToggle">Schulfreie Tage zeigen (Gründonnerstag, Reformationsfest)</label>
+            <span id="ferienHint"></span>
+          </div>
         </section>
 
         <section class="card day-card">
@@ -476,6 +525,7 @@
               <button id="addOnDayBtn" class="secondary icon-btn" aria-label="Termin an diesem Tag erstellen" title="Termin an diesem Tag erstellen"><svg class="i"><use href="#i-plus"/></svg></button>
             </div>
           </div>
+          <div id="dayInfo" class="day-info"></div>
           <div id="eventsList" class="muted small">Noch keine Termine.</div>
         </section>
       </div>
@@ -520,6 +570,7 @@
       <div class="form-grid three"><div class="field"><label for="bdayDay">Tag</label><select id="bdayDay"></select></div><div class="field"><label for="bdayMonth">Monat</label><select id="bdayMonth"></select></div><div class="field"><label for="bdayYear">Jahr (optional)</label><input id="bdayYear" type="number" inputmode="numeric" min="1900" placeholder="—"></div></div>
       <div class="field"><label for="bdayCategory">Kategorie</label><select id="bdayCategory"><option>Familie</option><option>Freunde</option><option>Bekannte</option></select></div>
       <div class="field"><label for="bdayNote">Notiz (optional)</label><textarea id="bdayNote" rows="2" maxlength="1000" placeholder="z. B. Geschenkidee"></textarea></div>
+      <div class="field"><label for="bdayPhoto">Profilbild (optional)</label><div class="photo-row"><span id="bdayPhotoPreview" class="photo-prev" aria-hidden="true">🎂</span><input id="bdayPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*"><button type="button" id="bdayPhotoRemove" class="secondary btn-sm hidden">Bild entfernen</button></div></div>
       <div class="btn-row"><button id="saveBirthdayBtn">Geburtstag speichern</button><button id="cancelBirthdayBtn" class="secondary">Abbrechen</button></div>
       <p class="hint">Der Geburtstag erscheint jedes Jahr automatisch im Kalender. Am Geburtstag gibt es um 08:00 Uhr eine Push-Nachricht an alle, die das aktiviert haben.</p>
     </section>
@@ -543,7 +594,7 @@
   <div id="toast" class="toast hidden" role="alert"></div>
   <div id="dayPreview" class="day-preview hidden" role="tooltip" aria-live="polite"></div>
   <dialog id="birthdayDialog" class="bday-dialog" aria-labelledby="bdDialogName">
-    <div class="bd-icon" aria-hidden="true">🎂</div>
+    <div class="bd-icon" id="bdDialogIcon" aria-hidden="true">🎂</div>
     <h3 id="bdDialogName"></h3>
     <div class="bd-date" id="bdDialogDate"></div>
     <div class="small muted" id="bdDialogMeta" style="margin-top:4px"></div>
@@ -561,6 +612,24 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = id => document.getElementById(id);
 let user=null, family=null, events=[], selectedDate=localDate(new Date()), shownMonth=new Date(), editingId=null, channel=null;
 let birthdays=[], birthdaysAvailable=true, editingBirthdayId=null, bdayCategoryFilter='', dialogBirthdayId=null;
+
+// ---------------------------------------------------------------------
+// Kalenderwochen (ISO 8601), Feiertage BW, Schulferien BW – alles im Gerät
+// berechnet (js/kalender-regeln.js). Fehlt die Datei, läuft der Kalender
+// ohne diese Anzeige normal weiter.
+// ---------------------------------------------------------------------
+let KR=null;
+try{KR=await import('./js/kalender-regeln.js')}catch(error){console.warn('Kalenderregeln konnten nicht geladen werden',error)}
+function readPref(key,fallback){try{const v=localStorage.getItem(key);return v===null?fallback:v==='1'}catch{return fallback}}
+function writePref(key,on){try{localStorage.setItem(key,on?'1':'0')}catch{}}
+let showSchoolFree=readPref('fk-schulfrei',true);
+function dayInfo(date){
+  if(!KR)return{holiday:null,vacation:null};
+  let holiday=KR.holidayOn(date);
+  if(holiday&&holiday.type==='schulfrei'&&!showSchoolFree)holiday=null;
+  return{holiday,vacation:KR.vacationOn(date)};
+}
+function holidayLabel(h){return h.type==='feiertag'?'Feiertag':'Schulfrei'}
 
 // Recovery-Link kann den Typ im Hash oder in der URL-Abfrage übergeben.
 const recoveryParams = new URLSearchParams(location.hash.replace(/^#/, '') || location.search.replace(/^\?/, ''));
@@ -632,9 +701,33 @@ async function removePushForThisDevice(){
     const registration=await navigator.serviceWorker.ready;
     const subscription=await registration.pushManager.getSubscription();
     if(!subscription)return;
-    if(user)await supabase.from('push_subscriptions').delete().eq('endpoint',subscription.endpoint).eq('user_id',user.id);
+    if(user){
+      const {error}=await supabase.from('push_subscriptions').delete().eq('endpoint',subscription.endpoint).eq('user_id',user.id);
+      // Ohne Internet: merken und beim nächsten Start mit Verbindung nachholen
+      if(error)rememberPushRemoval(subscription.endpoint,user.id);
+    }
     await subscription.unsubscribe();
   }catch(error){console.warn('Push-Abmeldung fehlgeschlagen',error)}
+}
+
+const PUSH_REMOVAL_KEY='fk-push-entfernen';
+function readPushRemovals(){try{const l=JSON.parse(localStorage.getItem(PUSH_REMOVAL_KEY)||'[]');return Array.isArray(l)?l:[]}catch{return[]}}
+function writePushRemovals(l){try{if(l.length)localStorage.setItem(PUSH_REMOVAL_KEY,JSON.stringify(l));else localStorage.removeItem(PUSH_REMOVAL_KEY)}catch{}}
+function rememberPushRemoval(endpoint,userId){const l=readPushRemovals().filter(x=>!(x.endpoint===endpoint&&x.userId===userId));l.push({endpoint,userId});writePushRemovals(l)}
+// Nach der Anmeldung: offen gebliebene Abmeldungen dieses Kontos nachholen.
+// Ist dasselbe Gerät inzwischen wieder für dieses Konto registriert, bleibt es.
+async function retryPushRemovals(){
+  const l=readPushRemovals();if(!l.length||!user)return;
+  let current=null;
+  try{const reg='serviceWorker' in navigator?await navigator.serviceWorker.getRegistration():null;current=(await reg?.pushManager?.getSubscription())?.endpoint||null}catch{}
+  const rest=[];
+  for(const x of l){
+    if(x.userId!==user.id){rest.push(x);continue}
+    if(x.endpoint===current)continue;
+    const {error}=await supabase.from('push_subscriptions').delete().eq('endpoint',x.endpoint).eq('user_id',user.id);
+    if(error)rest.push(x);
+  }
+  writePushRemovals(rest);
 }
 
 async function enablePushNotifications(){
@@ -698,7 +791,7 @@ async function loadFamilyNow(){
  const {data:f,error:fe}=await supabase.from('families').select('id,name').eq('id',members[0].family_id).single();
  if(keepRecoveryView())return;
  if(fe){show('familyView');msg('familyMessage','Familie konnte nicht geladen werden: '+fe.message);return}
- family=f; $('familyTitle').textContent=f.name; $('userLabel').textContent=user.email; show('appView'); await loadEvents(); await loadBirthdays(); subscribeRealtime(); renderCalendar(); updatePushButtonState(); loadBirthdaySetting(); scrollToHashSection();
+ family=f; $('familyTitle').textContent=f.name; $('userLabel').textContent=user.email; show('appView'); await loadEvents(); await loadBirthdays(); subscribeRealtime(); renderCalendar(); updatePushButtonState(); loadBirthdaySetting(); scrollToHashSection(); retryPushRemovals();
 }
 async function loadEvents(){const {data,error}=await supabase.from('calendar_events').select('*').eq('family_id',family.id).order('starts_at');if(error){if(isNetworkError(error)){$('connection').textContent='Offline';return}toast('Termine konnten nicht geladen werden: '+error.message);return}events=data||[];$('connection').textContent='Synchronisiert';renderCalendar();renderEvents()}
 function subscribeRealtime(){if(channel)supabase.removeChannel(channel);channel=supabase.channel('family-events-'+family.id).on('postgres_changes',{event:'*',schema:'public',table:'calendar_events',filter:'family_id=eq.'+family.id},()=>loadEvents());if(birthdaysAvailable)channel.on('postgres_changes',{event:'*',schema:'public',table:'birthdays',filter:'family_id=eq.'+family.id},()=>loadBirthdays());channel.subscribe()}
@@ -716,12 +809,20 @@ $('newEventBtn').onclick=()=>openForm();$('cancelEventBtn').onclick=()=>{$('even
 function openForm(e=null){clearMsg('eventFormMessage');editingId=e?.id||null;$('formHeading').textContent=e?'Termin bearbeiten':'Neuen Termin eintragen';$('eventTitle').value=e?.title||'';$('eventDate').value=e?localDate(new Date(e.starts_at)):selectedDate;$('eventTime').value=e?new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'09:00';$('eventCategory').value=e?.category||'Familie';$('eventReminder').value=String(e?(e.reminder_minutes??0):30);$('eventDescription').value=e?.description||'';$('eventForm').classList.remove('hidden');$('eventForm').scrollIntoView({behavior:'smooth',block:'start'})}
 $('saveEventBtn').onclick=async()=>{const title=$('eventTitle').value.trim(),date=$('eventDate').value,time=$('eventTime').value;clearMsg('eventFormMessage');if(!title||!date||!time){msg('eventFormMessage','Bitte Titel, Datum und Uhrzeit ausfüllen.');return}const starts=new Date(date+'T'+time);const payload={family_id:family.id,title,starts_at:starts.toISOString(),category:$('eventCategory').value,reminder_minutes:Number($('eventReminder').value)||null,description:$('eventDescription').value.trim()||null,updated_at:new Date().toISOString()};let result;if(editingId)result=await supabase.from('calendar_events').update(payload).eq('id',editingId);else result=await supabase.from('calendar_events').insert({...payload,created_by:user.id});if(result.error){msg('eventFormMessage','Speichern fehlgeschlagen: '+result.error.message);return}$('eventForm').classList.add('hidden');editingId=null;selectedDate=date;await loadEvents()};
 async function deleteEvent(id){if(!await askConfirm('Diesen Termin wirklich löschen?','Löschen'))return;const {error}=await supabase.from('calendar_events').delete().eq('id',id);if(error)toast('Löschen fehlgeschlagen: '+error.message);else await loadEvents()}
-function renderCalendar(){const todayStr=localDate(new Date());renderedToday=todayStr;const y=shownMonth.getFullYear(),m=shownMonth.getMonth();$('monthLabel').textContent=new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(shownMonth);$('calendarGrid').innerHTML=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="dow">${x}</div>`).join('');const offset=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();for(let i=0;i<offset;i++)$('calendarGrid').insertAdjacentHTML('beforeend','<div></div>');for(let d=1;d<=days;d++){const date=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`,dayList=eventsOn(date),count=dayList.length,bd=birthdaysOn(date),cats=[...new Set(dayList.map(e=>categoryOf(e)))];const cls=['day',date===selectedDate?'selected':'',date===todayStr?'today':''].join(' ');$('calendarGrid').insertAdjacentHTML('beforeend',`<button class="${cls}" data-date="${date}"${date===todayStr?' aria-current="date"':''}><span class="day-num">${d}</span>${bd.length?'<span class="bday-mark" aria-hidden="true">🎂</span>':''}${count?`<span class="dots" aria-hidden="true">${cats.slice(0,4).map(c=>`<i class="dot" style="--c:${categoryColor(c)}"></i>`).join('')}</span>`:''}</button>`);if(count||bd.length)$('calendarGrid').lastElementChild.setAttribute('aria-label',`${d}. – ${[count?(count===1?'1 Termin':count+' Termine'):'',...bd.map(b=>'Geburtstag von '+birthdayName(b))].filter(Boolean).join(', ')}`)}$('calendarGrid').querySelectorAll('[data-date]').forEach(b=>{b.onclick=()=>{const date=b.dataset.date,wasOpen=previewDate===date;selectedDate=date;renderCalendar();if(wasOpen&&!hoverCapable.matches)hidePreview();else showPreview(date)};b.onpointerenter=e=>{if(e.pointerType==='mouse'&&hoverCapable.matches)showPreview(b.dataset.date,true)};b.onpointerleave=e=>{if(e.pointerType==='mouse'&&hoverCapable.matches&&previewByHover)hidePreview()}});renderEvents();renderWeek();renderBirthdayList();refreshPreview()}
+function renderCalendar(){const todayStr=localDate(new Date());renderedToday=todayStr;const y=shownMonth.getFullYear(),m=shownMonth.getMonth();$('monthLabel').textContent=new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(shownMonth);const grid=$('calendarGrid');grid.classList.toggle('with-kw',!!KR);grid.innerHTML=(KR?'<div class="dow kw-h" title="Kalenderwoche">KW</div>':'')+['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="dow">${x}</div>`).join('');const mm=String(m+1).padStart(2,'0'),days=new Date(y,m+1,0).getDate(),last=`${y}-${mm}-${String(days).padStart(2,'0')}`;let html='';for(let monday=mondayOf(`${y}-${mm}-01`);monday<=last;monday=addDays(monday,7)){if(KR){const kw=KR.isoWeek(monday).week;html+=`<div class="kw" aria-label="Kalenderwoche ${kw}">${kw}</div>`}for(let i=0;i<7;i++){const date=addDays(monday,i);if(date.slice(0,7)!==`${y}-${mm}`){html+='<div></div>';continue}const d=+date.slice(8,10),dayList=eventsOn(date),count=dayList.length,bd=birthdaysOn(date),info=dayInfo(date),cats=[...new Set(dayList.map(e=>categoryOf(e)))];const cls=['day',date===selectedDate?'selected':'',date===todayStr?'today':'',i>=5?'weekend':'',info.holiday?(info.holiday.type==='feiertag'?'holiday':'schoolfree'):'',info.vacation?'vacation':''].filter(Boolean).join(' ');const label=[info.holiday?`${holidayLabel(info.holiday)}: ${info.holiday.name}`:'',info.vacation?info.vacation.art:'',count?(count===1?'1 Termin':count+' Termine'):'',...bd.map(b=>'Geburtstag von '+birthdayName(b))].filter(Boolean).join(', ');html+=`<button class="${cls}" data-date="${date}"${date===todayStr?' aria-current="date"':''}${label?` aria-label="${escapeHtml(d+'. – '+label)}"`:''}><span class="day-num">${d}</span>${bd.length?'<span class="bday-mark" aria-hidden="true">🎂</span>':''}${count?`<span class="dots" aria-hidden="true">${cats.slice(0,4).map(c=>`<i class="dot" style="--c:${categoryColor(c)}"></i>`).join('')}</span>`:''}</button>`}}grid.insertAdjacentHTML('beforeend',html);renderFerienHint(y,m);$('calendarGrid').querySelectorAll('[data-date]').forEach(b=>{b.onclick=()=>{const date=b.dataset.date,wasOpen=previewDate===date;selectedDate=date;renderCalendar();if(wasOpen&&!hoverCapable.matches)hidePreview();else showPreview(date)};b.onpointerenter=e=>{if(e.pointerType==='mouse'&&hoverCapable.matches)showPreview(b.dataset.date,true)};b.onpointerleave=e=>{if(e.pointerType==='mouse'&&hoverCapable.matches&&previewByHover)hidePreview()}});renderEvents();renderWeek();renderBirthdayList();refreshPreview()}
 // Farben je Kategorie (Kategorie ist bereits in calendar_events.category gespeichert).
 const CATEGORY_COLORS={Familie:'#2e8b57',Kinder:'#e68a00',Haushalt:'#7a5bd6',Arbeit:'#2f6fd6',Freizeit:'#d6409f',Wichtig:'#d9342b'};
 function categoryOf(e){return e.category||'Familie'}
 function categoryColor(c){return CATEGORY_COLORS[c]||'#8a9a94'}
-$('categoryLegend').innerHTML=Object.entries(CATEGORY_COLORS).map(([c,col])=>`<span><i class="dot" style="--c:${col}"></i>${c}</span>`).join('')+'<span>🎂 Geburtstag</span>';
+$('categoryLegend').innerHTML=Object.entries(CATEGORY_COLORS).map(([c,col])=>`<span><i class="dot" style="--c:${col}"></i>${c}</span>`).join('')+'<span>🎂 Geburtstag</span>'+(KR?'<span><i class="lg-hol">12</i>Feiertag</span><span><i class="lg-free">12</i>Schulfrei</span><span><i class="lg-vac"></i>Schulferien BW</span>':'');
+if(KR){$('schoolFreeToggle').checked=showSchoolFree;$('schoolFreeToggle').onchange=()=>{showSchoolFree=$('schoolFreeToggle').checked;writePref('fk-schulfrei',showSchoolFree);renderCalendar()}}else $('schoolFreeToggle').closest('label').classList.add('hidden');
+// Hinweis, wenn für den angezeigten Monat noch keine offiziellen Ferientermine eingetragen sind
+function renderFerienHint(y,m){
+  const el=$('ferienHint');if(!KR){el.textContent='';return}
+  const first=`${y}-${String(m+1).padStart(2,'0')}-01`,last=`${y}-${String(m+1).padStart(2,'0')}-${String(new Date(y,m+1,0).getDate()).padStart(2,'0')}`;
+  const {von,bis}=KR.FERIEN_ABDECKUNG;
+  el.textContent=(last<von||first>bis)?'Für diesen Monat sind keine offiziellen Schulferien eingetragen.':'';
+}
 // Heutigen Tag automatisch aktuell halten: um Mitternacht und wenn die App wieder geöffnet wird.
 let renderedToday=null;
 function refreshIfDayChanged(){if(family&&renderedToday&&renderedToday!==localDate(new Date()))renderCalendar()}
@@ -735,10 +836,11 @@ let previewDate=null,previewByHover=false;
 function eventsOn(date){return events.filter(e=>localDate(new Date(e.starts_at))===date).sort((a,b)=>a.starts_at.localeCompare(b.starts_at))}
 function timeLabel(iso){return new Date(iso).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr'}
 function showPreview(date,byHover=false){
-  const box=$('dayPreview'),btn=$('calendarGrid').querySelector(`[data-date="${date}"]`),list=eventsOn(date),bd=birthdaysOn(date);
-  if(!btn||(!list.length&&!bd.length)){hidePreview();return}
+  const box=$('dayPreview'),btn=$('calendarGrid').querySelector(`[data-date="${date}"]`),list=eventsOn(date),bd=birthdaysOn(date),info=dayInfo(date);
+  if(!btn||(!list.length&&!bd.length&&!info.holiday&&!info.vacation)){hidePreview();return}
+  const infoItems=(info.holiday?`<li class="pv-hol"><span><span class="pv-title">${escapeHtml(info.holiday.name)}</span> – ${holidayLabel(info.holiday)}</span></li>`:'')+(info.vacation?`<li class="pv-vac"><span><span class="pv-title">${escapeHtml(info.vacation.art)}</span> – Schulferien</span></li>`:'');
   previewDate=date;previewByHover=byHover;
-  box.innerHTML=`<div class="day-preview-head">${escapeHtml(new Date(date+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}))}</div><ul>${bd.map(b=>`<li class="pv-bday"><span>🎂 <span class="pv-title">${escapeHtml(birthdayName(b))}</span> – <span class="pv-time">Geburtstag</span></span></li>`).join('')}${list.map(e=>`<li style="--c:${categoryColor(categoryOf(e))}"><span><span class="pv-title">${escapeHtml(e.title)}</span> – <span class="pv-time">${timeLabel(e.starts_at)}</span></span></li>`).join('')}</ul>`;
+  box.innerHTML=`<div class="day-preview-head">${escapeHtml(new Date(date+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}))}</div><ul>${infoItems}${bd.map(b=>`<li class="pv-bday"><span>🎂 <span class="pv-title">${escapeHtml(birthdayName(b))}</span> – <span class="pv-time">Geburtstag</span></span></li>`).join('')}${list.map(e=>`<li style="--c:${categoryColor(categoryOf(e))}"><span><span class="pv-title">${escapeHtml(e.title)}</span> – <span class="pv-time">${timeLabel(e.starts_at)}</span></span></li>`).join('')}</ul>`;
   box.classList.remove('hidden');
   // Unter dem Tag anzeigen, bei Platzmangel darüber; seitlich im sichtbaren Bereich halten.
   const r=btn.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight,gap=6,vw=document.documentElement.clientWidth,vh=window.innerHeight;
@@ -753,7 +855,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')hidePreview()});
 window.addEventListener('scroll',()=>{if(previewDate)hidePreview()},{passive:true});
 window.addEventListener('resize',()=>{if(previewDate)hidePreview()});
 $('dayPreview').onclick=()=>{hidePreview();$('eventsList').scrollIntoView({behavior:'smooth',block:'nearest'})};
-function renderEvents(){const dayEvents=events.filter(e=>localDate(new Date(e.starts_at))===selectedDate).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)),dayBirthdays=birthdaysOn(selectedDate);$('selectedLabel').textContent=new Date(selectedDate+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});$('eventCount').textContent=dayEvents.length+' Termine'+(dayBirthdays.length?' · '+dayBirthdays.length+(dayBirthdays.length===1?' Geburtstag':' Geburtstage'):'');if(!dayEvents.length&&!dayBirthdays.length){$('eventsList').textContent='Noch keine Termine an diesem Tag.';return}$('eventsList').innerHTML=dayBirthdays.map(b=>`<div class="event bday-row" data-bday="${b.id}" role="button" tabindex="0"><div class="time" aria-hidden="true">🎂</div><div style="flex:1;min-width:0"><div class="event-title">${escapeHtml(birthdayName(b))} hat Geburtstag</div><div class="event-meta">${escapeHtml(b.category)}</div></div></div>`).join('')+dayEvents.map(e=>`<div class="event" style="--c:${categoryColor(categoryOf(e))}"><div class="time">${new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</div><div style="flex:1;min-width:0"><div class="event-title">${escapeHtml(e.title)}</div><div class="event-meta">${escapeHtml(e.category||'Familie')}${e.reminder_minutes?` · Erinnerung ${reminderLabel(e.reminder_minutes)} vorher`:''}</div>${e.description?`<div class="event-meta">${escapeHtml(e.description)}</div>`:''}</div><div class="event-actions"><button class="secondary" data-edit="${e.id}">Ändern</button><button class="danger" data-del="${e.id}" aria-label="Termin löschen" title="Löschen"><svg class="i"><use href="#i-trash"/></svg></button></div></div>`).join('');$('eventsList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openForm(events.find(e=>e.id===b.dataset.edit)));$('eventsList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteEvent(b.dataset.del));bindBirthdayOpeners($('eventsList'))}
+function renderEvents(){const dayEvents=events.filter(e=>localDate(new Date(e.starts_at))===selectedDate).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)),dayBirthdays=birthdaysOn(selectedDate),info=dayInfo(selectedDate);$('dayInfo').innerHTML=(info.holiday?`<span class="info-tag ${info.holiday.type==='feiertag'?'hol':'free'}">${holidayLabel(info.holiday)}: ${escapeHtml(info.holiday.name)}</span>`:'')+(info.vacation?`<span class="info-tag vac">${escapeHtml(info.vacation.art)} bis ${escapeHtml(new Date(info.vacation.end+'T12:00:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'}))}</span>`:'');$('selectedLabel').textContent=new Date(selectedDate+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});$('eventCount').textContent=dayEvents.length+' Termine'+(dayBirthdays.length?' · '+dayBirthdays.length+(dayBirthdays.length===1?' Geburtstag':' Geburtstage'):'');if(!dayEvents.length&&!dayBirthdays.length){$('eventsList').textContent='Noch keine Termine an diesem Tag.';return}$('eventsList').innerHTML=dayBirthdays.map(b=>`<div class="event bday-row" data-bday="${b.id}" role="button" tabindex="0"><div class="time" aria-hidden="true">🎂</div><div style="flex:1;min-width:0"><div class="event-title">${escapeHtml(birthdayName(b))} hat Geburtstag</div><div class="event-meta">${escapeHtml(b.category)}</div></div></div>`).join('')+dayEvents.map(e=>`<div class="event" style="--c:${categoryColor(categoryOf(e))}"><div class="time">${new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</div><div style="flex:1;min-width:0"><div class="event-title">${escapeHtml(e.title)}</div><div class="event-meta">${escapeHtml(e.category||'Familie')}${e.reminder_minutes?` · Erinnerung ${reminderLabel(e.reminder_minutes)} vorher`:''}</div>${e.description?`<div class="event-meta">${escapeHtml(e.description)}</div>`:''}</div><div class="event-actions"><button class="secondary" data-edit="${e.id}">Ändern</button><button class="danger" data-del="${e.id}" aria-label="Termin löschen" title="Löschen"><svg class="i"><use href="#i-trash"/></svg></button></div></div>`).join('');$('eventsList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openForm(events.find(e=>e.id===b.dataset.edit)));$('eventsList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteEvent(b.dataset.del));bindBirthdayOpeners($('eventsList'))}
 $('prevMonth').onclick=()=>{hidePreview();shownMonth.setMonth(shownMonth.getMonth()-1);renderCalendar()};$('nextMonth').onclick=()=>{hidePreview();shownMonth.setMonth(shownMonth.getMonth()+1);renderCalendar()};$('todayBtn').onclick=()=>{hidePreview();shownMonth=new Date();selectedDate=localDate(new Date());renderCalendar()};
 // ---------------------------------------------------------------------
 // Geburtstage: eine Zeile je Person, die Anzeige pro Jahr wird berechnet.
@@ -778,7 +880,7 @@ function mondayOf(date){const d=new Date(date+'T12:00:00');return addDays(date,-
 
 async function loadBirthdays(){
   if(!family)return;
-  const {data,error}=await supabase.from('birthdays').select('id,family_id,first_name,last_name,birth_month,birth_day,birth_year,category,note,created_by').eq('family_id',family.id);
+  const {data,error}=await supabase.from('birthdays').select('id,family_id,first_name,last_name,birth_month,birth_day,birth_year,category,note,photo_path,created_by').eq('family_id',family.id);
   if(error){
     // Fehlt die Tabelle noch (Migration nicht eingespielt), läuft der Kalender normal weiter.
     console.warn('Geburtstage konnten nicht geladen werden',error);
@@ -804,13 +906,16 @@ function renderWeek(){
   if(!family)return;
   const start=mondayOf(selectedDate),end=addDays(start,6),today=localDate(new Date());
   const fmt=(d,o)=>new Date(d+'T12:00:00').toLocaleDateString('de-DE',o);
-  $('weekLabel').textContent=`Woche ${fmt(start,{day:'numeric',month:'short'})} – ${fmt(end,{day:'numeric',month:'short'})}`;
+  $('weekLabel').textContent=`${KR?'KW '+KR.isoWeek(start).week+' · ':'Woche '}${fmt(start,{day:'numeric',month:'short'})} – ${fmt(end,{day:'numeric',month:'short'})}`;
   let html='';
+  // Schulferien als ein Hinweis für die Woche (zusammenhängender Zeitraum)
+  const vacs=[];for(let i=0;i<7;i++){const v=dayInfo(addDays(start,i)).vacation;if(v&&!vacs.includes(v))vacs.push(v)}
+  html+=vacs.map(v=>`<div class="week-vac">${escapeHtml(v.art)} · ${escapeHtml(fmt(v.start,{day:'numeric',month:'short'}))} – ${escapeHtml(fmt(v.end,{day:'numeric',month:'short',year:'numeric'}))}</div>`).join('');
   for(let i=0;i<7;i++){
-    const date=addDays(start,i),bd=birthdaysOn(date),ev=eventsOn(date);
+    const date=addDays(start,i),bd=birthdaysOn(date),ev=eventsOn(date),hol=dayInfo(date).holiday;
     const items=bd.map(b=>`<div class="week-item bday" data-bday="${b.id}" role="button" tabindex="0"><span class="wi-time">🎂</span><span>${escapeHtml(birthdayName(b))}</span></div>`).join('')
       +ev.map(e=>`<div class="week-item" data-week-event="${date}" role="button" tabindex="0"><span class="wi-time">${new Date(e.starts_at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span><span><i class="dot" style="--c:${categoryColor(categoryOf(e))};display:inline-block;margin-right:5px"></i>${escapeHtml(e.title)}</span></div>`).join('');
-    html+=`<div class="week-day${date===today?' is-today':''}"><button class="week-head" data-week-day="${date}">${escapeHtml(fmt(date,{weekday:'short',day:'numeric',month:'short'}))}</button>${items||'<div class="small muted" style="margin-top:3px">–</div>'}</div>`;
+    html+=`<div class="week-day${date===today?' is-today':''}"><button class="week-head" data-week-day="${date}">${escapeHtml(fmt(date,{weekday:'short',day:'numeric',month:'short'}))}</button>${hol?`<span class="week-tag ${hol.type==='feiertag'?'hol':'free'}">${escapeHtml(hol.name)}</span>`:''}${items||'<div class="small muted" style="margin-top:3px">–</div>'}</div>`;
   }
   $('weekList').innerHTML=html;
   const selectDay=date=>{selectedDate=date;const d=new Date(date+'T12:00:00');shownMonth=new Date(d.getFullYear(),d.getMonth(),1);hidePreview();renderCalendar()};
@@ -847,6 +952,38 @@ function fillBirthdayDialog(b){
   $('bdDialogDate').textContent=birthdayDateLabel(b)+(b.birth_month===2&&b.birth_day===29?' (in Nicht-Schaltjahren am 28. Februar)':'');
   $('bdDialogMeta').textContent='Kategorie: '+b.category;
   $('bdDialogNote').textContent=b.note||'';
+  showBirthdayPhoto($('bdDialogIcon'),b.photo_path);
+}
+// Profilbilder: privater Speicher "birthday-photos", Pfad <family_id>/<birthday_id>-<zeit>.jpg.
+// Anzeige nur über kurzlebige signierte Links; geladen wird erst beim Öffnen.
+const PHOTO_BUCKET='birthday-photos';
+const photoUrlCache=new Map();
+async function photoUrl(path){
+  const hit=photoUrlCache.get(path);if(hit&&hit.until>Date.now())return hit.url;
+  const {data,error}=await supabase.storage.from(PHOTO_BUCKET).createSignedUrl(path,3600);
+  if(error||!data?.signedUrl)return null;
+  photoUrlCache.set(path,{url:data.signedUrl,until:Date.now()+50*60*1000});
+  return data.signedUrl;
+}
+async function showBirthdayPhoto(box,path){
+  box.classList.remove('has-photo');box.textContent='🎂';box.dataset.path=path||'';
+  if(!path)return;
+  const url=await photoUrl(path);
+  if(!url||box.dataset.path!==path)return;
+  const img=new Image();img.alt='';img.onload=()=>{if(box.dataset.path===path){box.textContent='';box.appendChild(img);box.classList.add('has-photo')}};img.src=url;
+}
+// Bild im Gerät verkleinern (quadratisch, max. 256 px, JPEG). Dabei gehen Metadaten wie GPS verloren.
+async function resizePhoto(file,size=256){
+  let img=null;
+  try{img=await createImageBitmap(file)}catch{
+    img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('Bild konnte nicht gelesen werden.'));i.src=URL.createObjectURL(file)});
+  }
+  const w=img.width,h=img.height,side=Math.min(w,h),out=Math.min(size,side);
+  const c=document.createElement('canvas');c.width=out;c.height=out;
+  c.getContext('2d').drawImage(img,(w-side)/2,(h-side)/2,side,side,0,0,out,out);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));
+  if(!blob)throw new Error('Bild konnte nicht umgewandelt werden.');
+  return blob;
 }
 function openBirthdayDialog(id){
   const b=birthdays.find(x=>x.id===id);if(!b)return;
@@ -863,6 +1000,7 @@ $('bdDialogDelete').onclick=async()=>{
   const b=birthdays.find(x=>x.id===dialogBirthdayId);if(!b)return;
   if(!await askConfirm(`Geburtstag von ${birthdayName(b)} wirklich löschen?`,'Löschen'))return;
   const {error}=await supabase.from('birthdays').delete().eq('id',b.id);
+  if(!error&&b.photo_path){const {error:pe}=await supabase.storage.from(PHOTO_BUCKET).remove([b.photo_path]);if(pe)console.warn('Profilbild konnte nicht gelöscht werden',pe)}
   if(error){toast('Löschen fehlgeschlagen: '+error.message);return}
   closeBirthdayDialog();await loadBirthdays();
 };
@@ -883,11 +1021,26 @@ function openBirthdayForm(b=null){
   $('bdayYear').value=b?.birth_year?String(b.birth_year):'';
   $('bdayCategory').value=b?.category||'Familie';
   $('bdayNote').value=b?.note||'';
+  pendingPhoto=null;removePhoto=false;$('bdayPhoto').value='';
+  $('bdayPhotoRemove').classList.toggle('hidden',!b?.photo_path);
+  showBirthdayPhoto($('bdayPhotoPreview'),b?.photo_path||null);
   $('birthdayForm').classList.remove('hidden');
   $('birthdayForm').scrollIntoView({behavior:'smooth',block:'start'});
   $('bdayFirstName').focus({preventScroll:true});
 }
 $('newBirthdayBtn').onclick=()=>openBirthdayForm();
+let pendingPhoto=null,removePhoto=false;
+$('bdayPhoto').onchange=async()=>{
+  const file=$('bdayPhoto').files?.[0];if(!file)return;
+  clearMsg('birthdayFormMessage');
+  try{
+    pendingPhoto=await resizePhoto(file);removePhoto=false;
+    const box=$('bdayPhotoPreview'),img=new Image();img.alt='';img.src=URL.createObjectURL(pendingPhoto);
+    box.dataset.path='neu';box.textContent='';box.appendChild(img);box.classList.add('has-photo');
+    $('bdayPhotoRemove').classList.remove('hidden');
+  }catch(error){pendingPhoto=null;$('bdayPhoto').value='';msg('birthdayFormMessage',error.message||'Bild konnte nicht gelesen werden.')}
+};
+$('bdayPhotoRemove').onclick=()=>{pendingPhoto=null;removePhoto=true;$('bdayPhoto').value='';showBirthdayPhoto($('bdayPhotoPreview'),null);$('bdayPhotoRemove').classList.add('hidden')};
 $('cancelBirthdayBtn').onclick=()=>{$('birthdayForm').classList.add('hidden');editingBirthdayId=null};
 $('saveBirthdayBtn').onclick=async()=>{
   clearMsg('birthdayFormMessage');
@@ -901,10 +1054,27 @@ $('saveBirthdayBtn').onclick=async()=>{
   const fields={first_name:first,last_name:last||null,birth_month:month,birth_day:day,birth_year:year,category:$('bdayCategory').value,note:note||null};
   const btn=$('saveBirthdayBtn');btn.disabled=true;
   try{
+    const old=editingBirthdayId?birthdays.find(x=>x.id===editingBirthdayId):null;
     const result=editingBirthdayId
       ?await supabase.from('birthdays').update(fields).eq('id',editingBirthdayId)
-      :await supabase.from('birthdays').insert({...fields,family_id:family.id,created_by:user.id});
+      :await supabase.from('birthdays').insert({...fields,family_id:family.id,created_by:user.id}).select('id').single();
     if(result.error){msg('birthdayFormMessage','Speichern fehlgeschlagen: '+result.error.message);return}
+    const id=editingBirthdayId||result.data?.id;
+    // Profilbild: erst hochladen, dann verknüpfen, dann altes Bild entfernen
+    if(id&&(pendingPhoto||(removePhoto&&old?.photo_path))){
+      let newPath=null;
+      if(pendingPhoto){
+        newPath=`${family.id}/${id}-${Date.now()}.jpg`;
+        const up=await supabase.storage.from(PHOTO_BUCKET).upload(newPath,pendingPhoto,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
+        if(up.error){toast('Geburtstag gespeichert, aber das Bild konnte nicht hochgeladen werden: '+up.error.message);newPath=undefined}
+      }
+      if(newPath!==undefined){
+        const {error:le}=await supabase.from('birthdays').update({photo_path:newPath}).eq('id',id);
+        if(le)toast('Bild konnte nicht verknüpft werden: '+le.message);
+        else if(old?.photo_path){const {error:re}=await supabase.storage.from(PHOTO_BUCKET).remove([old.photo_path]);if(re)console.warn('Altes Profilbild konnte nicht gelöscht werden',re)}
+      }
+    }
+    pendingPhoto=null;removePhoto=false;
     $('birthdayForm').classList.add('hidden');editingBirthdayId=null;
     await loadBirthdays();
     $('geburtstage').scrollIntoView({behavior:'smooth',block:'start'});
