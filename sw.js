@@ -1,5 +1,5 @@
 
-const CACHE = 'familienkalender-shell-v7';
+const CACHE = 'familienkalender-shell-v8';
 // Versionierte Bibliotheken (z. B. supabase-js von jsDelivr) ändern sich nie –
 // eigener Cache, damit sie beim Versionswechsel der App nicht gelöscht werden.
 const LIB_CACHE = 'familienkalender-lib-v1';
@@ -12,7 +12,9 @@ self.addEventListener('install', event => {
       .then(cache => cache.addAll([
         './',
         './manifest.webmanifest',
-        './icon-192.png'
+        './icon-192.png',
+        './js/kalender-regeln.js',
+        './js/schulferien-bw.js'
       ]))
       // Bibliothek vorab laden; scheitert das, startet die App trotzdem normal
       .then(() => caches.open(LIB_CACHE))
@@ -126,9 +128,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Icons und Manifest auch offline verfügbar halten
+  // Icons, Manifest und eigene Skripte (Feiertage, Ferien, KW) auch offline verfügbar halten
   if (event.request.method === 'GET' && url.origin === self.location.origin &&
-      /\.(png|webmanifest)$/.test(url.pathname)) {
+      /\.(png|webmanifest|js)$/.test(url.pathname) && !url.pathname.endsWith('/sw.js')) {
     event.respondWith(
       fetch(event.request)
         .then(response => {
