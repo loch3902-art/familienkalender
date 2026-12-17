@@ -609,7 +609,12 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://jdqbbyzrlxwfbncckqup.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Qb582yErIf7ScwRbqbPaeA_J2wBFffl';
 const VAPID_PUBLIC_KEY = 'BAUjP7h9ujqmdn1g_kvhTokNUC80H6LzJjyn3JFZOa0o6GkuQSD6Ouc3lM-LCuKdfLN1e36LEBpxlgBcleKxqXU';
-const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+// Angemeldet bleiben, bis man sich selbst abmeldet: Sitzung im Gerät speichern
+// und den Zugangsschlüssel automatisch erneuern (Speicherschlüssel bleibt der
+// Standard, damit bestehende Anmeldungen erhalten bleiben).
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
 const $ = id => document.getElementById(id);
 let user=null, family=null, events=[], selectedDate=localDate(new Date()), shownMonth=new Date(), editingId=null, channel=null;
 let birthdays=[], birthdaysAvailable=true, editingBirthdayId=null, bdayCategoryFilter='', dialogBirthdayId=null;
@@ -686,6 +691,7 @@ async function updatePushButtonState(){
     if(subscription){
       button.textContent='Push-Erinnerungen sind aktiviert';
       $('pushMessage').textContent='Dieses Gerät ist für Push-Benachrichtigungen registriert.';
+      if(storagePersisted===false)$('pushMessage').textContent+=' Tipp: Installiere den Familienkalender als App (Chrome-Menü → „Zum Startbildschirm hinzufügen“), dann bleibst du zuverlässiger angemeldet.';
     }else{
       button.textContent='Push-Erinnerungen aktivieren';
       $('pushMessage').textContent='Aktiviere Push-Benachrichtigungen auf diesem Gerät.';
@@ -693,6 +699,42 @@ async function updatePushButtonState(){
   }catch(error){
     $('pushMessage').textContent='Push-Status konnte nicht geprüft werden: '+error.message;
   }
+}
+
+// Browser bitten, die gespeicherten Daten (Anmeldung, Push-Abo) nicht bei
+// Speicherknappheit zu löschen. Chrome entscheidet selbst, ohne Rückfrage;
+// installierte Apps mit erlaubten Benachrichtigungen bekommen das in der Regel.
+let storagePersisted=null;
+async function requestPersistentStorage(){
+  try{
+    if(!navigator.storage?.persist)return;
+    storagePersisted=await navigator.storage.persisted()||await navigator.storage.persist();
+  }catch{}
+}
+
+// Nach jeder Anmeldung bzw. jedem App-Start: Ist Push auf diesem Gerät erlaubt,
+// das Abo still wiederherstellen und in Supabase eintragen. So kommen
+// Erinnerungen wieder an, auch wenn das Abo zwischendurch verloren ging
+// (z. B. abgelaufen, vom Browser erneuert oder nach erneuter Anmeldung).
+async function syncPushSubscription(){
+  try{
+    if(!user||!family)return;
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return;
+    if(Notification.permission!=='granted')return;
+    const registration=await navigator.serviceWorker.ready;
+    let subscription=await registration.pushManager.getSubscription();
+    if(!subscription){
+      subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)});
+    }
+    const {error}=await supabase.from('push_subscriptions').upsert({
+      endpoint:subscription.endpoint,
+      user_id:user.id,
+      family_id:family.id,
+      subscription:subscription.toJSON(),
+      updated_at:new Date().toISOString()
+    },{onConflict:'endpoint'});
+    if(error)console.warn('Push-Abo konnte nicht abgeglichen werden',error);
+  }catch(error){console.warn('Push-Abgleich fehlgeschlagen',error)}
 }
 
 async function removePushForThisDevice(){
@@ -792,7 +834,7 @@ async function loadFamilyNow(){
  const {data:f,error:fe}=await supabase.from('families').select('id,name').eq('id',members[0].family_id).single();
  if(keepRecoveryView())return;
  if(fe){show('familyView');msg('familyMessage','Familie konnte nicht geladen werden: '+fe.message);return}
- family=f; $('familyTitle').textContent=f.name; $('userLabel').textContent=user.email; show('appView'); await loadEvents(); await loadBirthdays(); subscribeRealtime(); renderCalendar(); updatePushButtonState(); loadBirthdaySetting(); scrollToHashSection(); retryPushRemovals();
+ family=f; $('familyTitle').textContent=f.name; $('userLabel').textContent=user.email; show('appView'); await loadEvents(); await loadBirthdays(); subscribeRealtime(); renderCalendar(); loadBirthdaySetting(); scrollToHashSection(); requestPersistentStorage().then(syncPushSubscription).then(retryPushRemovals).then(updatePushButtonState);
 }
 async function loadEvents(){const {data,error}=await supabase.from('calendar_events').select('*').eq('family_id',family.id).order('starts_at');if(error){if(isNetworkError(error)){$('connection').textContent='Offline';return}toast('Termine konnten nicht geladen werden: '+error.message);return}events=data||[];$('connection').textContent='Synchronisiert';renderCalendar();renderEvents()}
 function subscribeRealtime(){if(channel)supabase.removeChannel(channel);channel=supabase.channel('family-events-'+family.id).on('postgres_changes',{event:'*',schema:'public',table:'calendar_events',filter:'family_id=eq.'+family.id},()=>loadEvents());if(birthdaysAvailable)channel.on('postgres_changes',{event:'*',schema:'public',table:'birthdays',filter:'family_id=eq.'+family.id},()=>loadBirthdays());channel.subscribe()}
@@ -801,7 +843,7 @@ $('signupBtn').onclick=async()=>{clearMsg('authMessage');const {data,error}=awai
 $('forgotPasswordBtn').onclick=async()=>{clearMsg('authMessage');const email=$('email').value.trim();if(!email){msg('authMessage','Bitte zuerst eure E-Mail-Adresse eingeben.');$('email').focus();return}const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)msg('authMessage','Passwort-Reset konnte nicht angefordert werden: '+error.message);else msg('authMessage','Wir haben eine E-Mail zum Zurücksetzen des Passworts angefordert. Bitte den Link in der E-Mail öffnen.','success')};
 $('saveNewPasswordBtn').onclick=async()=>{clearMsg('resetPasswordMessage');const password=$('newPassword').value,confirm=$('confirmNewPassword').value;if(password.length<8){msg('resetPasswordMessage','Das Passwort muss mindestens 8 Zeichen lang sein.');return}if(password!==confirm){msg('resetPasswordMessage','Die beiden Passwörter stimmen nicht überein.');return}const {error}=await supabase.auth.updateUser({password});if(error){msg('resetPasswordMessage','Passwort konnte nicht geändert werden: '+error.message);return}isPasswordRecovery=false;await supabase.auth.signOut();history.replaceState(null,'',location.pathname);$('newPassword').value='';$('confirmNewPassword').value='';show('authView');msg('authMessage','Dein Passwort wurde erfolgreich geändert. Du kannst dich jetzt mit dem neuen Passwort anmelden.','success')};
 $('resendConfirmationBtn').onclick=async()=>{clearMsg('authMessage');const email=$('email').value.trim();if(!email){msg('authMessage','Bitte zuerst deine E-Mail-Adresse eingeben.');$('email').focus();return}const {error}=await supabase.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+location.pathname}});if(error)msg('authMessage','E-Mail konnte nicht erneut gesendet werden: '+error.message);else msg('authMessage','Eine neue Bestätigungs-E-Mail wurde angefordert. Bitte Posteingang und Spam-Ordner prüfen.','success')};
-$('logoutBtn').onclick=async()=>{if(channel){supabase.removeChannel(channel);channel=null}await removePushForThisDevice();await supabase.auth.signOut();family=null;events=[];birthdays=[];show('authView');$('connection').textContent='Abgemeldet'};
+$('logoutBtn').onclick=async()=>{if(channel){supabase.removeChannel(channel);channel=null}await removePushForThisDevice();await supabase.auth.signOut({scope:'local'});family=null;events=[];birthdays=[];show('authView');$('connection').textContent='Abgemeldet'};
 $('createFamilyBtn').onclick=async()=>{clearMsg('familyMessage');const name=$('familyName').value.trim();if(!name){msg('familyMessage','Bitte einen Familiennamen eingeben.');return}const {data,error}=await supabase.rpc('create_family',{p_name:name});if(error){msg('familyMessage','Familie konnte nicht erstellt werden: '+error.message);return}await loadFamily()};
 $('joinFamilyBtn').onclick=async()=>{clearMsg('familyMessage');const code=$('inviteCode').value.trim().toUpperCase();if(!code){msg('familyMessage','Bitte Einladungscode eingeben.');return}const {error}=await supabase.rpc('join_family',{p_code:code});if(error){msg('familyMessage','Beitritt fehlgeschlagen: '+error.message);return}await loadFamily()};
 $('inviteBtn').onclick=async()=>{const {data,error}=await supabase.rpc('create_family_invite',{p_family_id:family.id});if(error){msg('inviteResult','Einladung konnte nicht erstellt werden: '+error.message);return}const code=data;$('inviteResult').textContent='Einladungscode: '+code+' · 7 Tage gültig. Bitte sicher teilen.';$('inviteResult').classList.remove('hidden');try{await navigator.clipboard.writeText(code);$('inviteResult').textContent+=' (Code wurde kopiert.)'}catch{}}
@@ -828,7 +870,9 @@ function renderFerienHint(y,m){
 let renderedToday=null;
 function refreshIfDayChanged(){if(family&&renderedToday&&renderedToday!==localDate(new Date()))renderCalendar()}
 (function scheduleMidnight(){const n=new Date(),next=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1,0,0,5);setTimeout(()=>{refreshIfDayChanged();scheduleMidnight()},next-n)})();
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshIfDayChanged()});
+// Beim Zurückkehren in die App: Anmeldung sofort prüfen bzw. erneuern lassen
+// (nach langer Pause ist der Zugangsschlüssel abgelaufen).
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refreshIfDayChanged();if(user)supabase.auth.getSession().catch(()=>{})}});
 window.addEventListener('focus',refreshIfDayChanged);
 // Termin-Vorschau: Antippen (Handy) bzw. Darüberfahren (PC) zeigt alle Termine des Tages.
 // Grundlage sind immer die aktuell geladenen Termine (inkl. Realtime-Updates).
