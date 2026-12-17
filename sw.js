@@ -1,5 +1,5 @@
 
-const CACHE = 'familienkalender-shell-v8';
+const CACHE = 'familienkalender-shell-v9';
 // Versionierte Bibliotheken (z. B. supabase-js von jsDelivr) ändern sich nie –
 // eigener Cache, damit sie beim Versionswechsel der App nicht gelöscht werden.
 const LIB_CACHE = 'familienkalender-lib-v1';
