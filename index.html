@@ -612,9 +612,39 @@ const VAPID_PUBLIC_KEY = 'BAUjP7h9ujqmdn1g_kvhTokNUC80H6LzJjyn3JFZOa0o6GkuQSD6Ou
 // Angemeldet bleiben, bis man sich selbst abmeldet: Sitzung im Gerät speichern
 // und den Zugangsschlüssel automatisch erneuern (Speicherschlüssel bleibt der
 // Standard, damit bestehende Anmeldungen erhalten bleiben).
+// Zusätzlich wird nur der Erneuerungsschlüssel in einem Cookie gesichert.
+// Cookies löscht Chrome nicht, wenn auf dem Handy der Speicher knapp wird –
+// die übrigen App-Daten (localStorage) schon. Fehlt die Anmeldung dann, wird
+// sie beim Start aus dem Cookie wiederhergestellt.
+const AUTH_STORAGE_KEY = 'sb-jdqbbyzrlxwfbncckqup-auth-token';
+const AUTH_COOKIE = 'fk_anmeldung';
+const AUTH_COOKIE_PATH = location.pathname.replace(/[^/]*$/, '') || '/';
+function readAuthCookie(){const m=document.cookie.match(new RegExp('(?:^|; )'+AUTH_COOKIE+'=([^;]*)'));return m?decodeURIComponent(m[1]):null}
+function writeAuthCookie(token){try{document.cookie=AUTH_COOKIE+'='+encodeURIComponent(token)+'; Max-Age=34560000; Path='+AUTH_COOKIE_PATH+'; Secure; SameSite=Strict'}catch{}}
+function clearAuthCookie(){try{document.cookie=AUTH_COOKIE+'=; Max-Age=0; Path='+AUTH_COOKIE_PATH+'; Secure; SameSite=Strict'}catch{}}
+const authStorage = {
+  getItem: key => { try { return localStorage.getItem(key) } catch { return null } },
+  setItem: (key, value) => {
+    try { localStorage.setItem(key, value) } catch {}
+    if (key === AUTH_STORAGE_KEY) { try { const rt = JSON.parse(value)?.refresh_token; if (rt) writeAuthCookie(rt) } catch {} }
+  },
+  removeItem: key => {
+    try { localStorage.removeItem(key) } catch {}
+    if (key === AUTH_STORAGE_KEY) clearAuthCookie();
+  }
+};
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: AUTH_STORAGE_KEY, storage: authStorage }
 });
+// Anmeldung aus dem Cookie wiederherstellen, falls der Browser die App-Daten
+// gelöscht hat. Ohne Internet bleibt das Cookie für den nächsten Versuch.
+async function restoreSessionFromCookie(){
+  const refresh_token=readAuthCookie();
+  if(!refresh_token)return null;
+  const {data,error}=await supabase.auth.refreshSession({refresh_token});
+  if(error){if(!isNetworkError(error))clearAuthCookie();return null}
+  return data.session;
+}
 const $ = id => document.getElementById(id);
 let user=null, family=null, events=[], selectedDate=localDate(new Date()), shownMonth=new Date(), editingId=null, channel=null;
 let birthdays=[], birthdaysAvailable=true, editingBirthdayId=null, bdayCategoryFilter='', dialogBirthdayId=null;
@@ -820,7 +850,7 @@ async function enablePushNotifications(){
   }
 }
 
-async function refreshSession(){const {data:{session}}=await supabase.auth.getSession();user=session?.user||null;if(keepRecoveryView())return;if(user) await loadFamily(); else {show('authView');$('connection').textContent='Nicht angemeldet'} }
+async function refreshSession(){let {data:{session}}=await supabase.auth.getSession();if(!session&&!isPasswordRecovery)session=await restoreSessionFromCookie();user=session?.user||null;if(keepRecoveryView())return;if(user) await loadFamily(); else {show('authView');$('connection').textContent='Nicht angemeldet'} }
 let familyLoading=null;
 function loadFamily(){if(!familyLoading)familyLoading=loadFamilyNow().finally(()=>{familyLoading=null});return familyLoading}
 async function loadFamilyNow(){
